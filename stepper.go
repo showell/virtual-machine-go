@@ -1,0 +1,89 @@
+package main
+
+// Faithful port of stepper.py. Boolean operators lifted into
+// polynomial arithmetic: NOT(x) = 1 - x, AND = x*y, OR = x + y - x*y.
+// Inputs stay in {0,1} and outputs do too.
+
+func boolNot(x Poly) Poly { return Constant(1).Sub(x) }
+func boolAnd(x, y Poly) Poly { return x.Mul(y) }
+func boolOr(x, y Poly) Poly  { return x.Add(y).Sub(x.Mul(y)) }
+
+func boolOr4(w, x, y, z Poly) Poly {
+	return boolOr(boolOr(w, x), boolOr(y, z))
+}
+
+// StepPolynomials returns (hbNext, lbNext, haltedNext, acceptedNext)
+// as polynomials in (hb, lb, halted, accepted, op_hb, op_lb).
+// This is the "master step polynomial" — the Cook-Levin artifact
+// for numeric evaluation. For symbolic composition it's unwieldy;
+// use ConstructPolynomials directly with polynomial inputs instead.
+func StepPolynomials() (Poly, Poly, Poly, Poly) {
+	return ConstructPolynomials(
+		Var("hb"), Var("lb"),
+		Var("halted"), Var("accepted"),
+		Var("op_hb"), Var("op_lb"),
+	)
+}
+
+// ConstructPolynomials applies the step function symbolically on
+// polynomial inputs. When called with bare variables, it produces
+// the master step polynomial. When called with state polynomials
+// in (h0, l0), it produces the next state polynomials directly —
+// no variable substitution pass required.
+func ConstructPolynomials(hb, lb, halted, accepted, opHb, opLb Poly) (Poly, Poly, Poly, Poly) {
+	is3 := boolAnd(hb, lb)
+	is2 := boolAnd(hb, boolNot(lb))
+	is1 := boolAnd(boolNot(hb), lb)
+	is0 := boolAnd(boolNot(hb), boolNot(lb))
+
+	isPass := boolAnd(boolNot(opHb), boolNot(opLb))
+	isCheck := boolAnd(boolNot(opHb), opLb)
+	isDecr := boolAnd(opHb, boolNot(opLb))
+	isMod2 := boolAnd(opHb, opLb)
+
+	runsPass := boolOr(isPass, halted)
+	runsCheck := boolAnd(isCheck, boolNot(halted))
+	runsDecr := boolAnd(isDecr, boolNot(halted))
+	runsMod2 := boolAnd(isMod2, boolNot(halted))
+
+	zero := Zero()
+
+	pass1 := boolAnd(is1, runsPass)
+	pass2 := boolAnd(is2, runsPass)
+	pass3 := boolAnd(is3, runsPass)
+	passAccepts := zero
+	passHalts := zero
+
+	check1 := boolAnd(is1, runsCheck)
+	check2 := boolAnd(is2, runsCheck)
+	check3 := boolAnd(is3, runsCheck)
+	checkAccepts := boolAnd(is0, runsCheck)
+	checkHalts := zero
+
+	decr1 := boolAnd(is2, runsDecr)
+	decr2 := boolAnd(is3, runsDecr)
+	decr3 := zero
+	decrAccepts := zero
+	decrHalts := boolAnd(is0, runsDecr)
+
+	mod1 := boolAnd(boolOr(is3, is1), runsMod2)
+	mod2 := zero
+	mod3 := zero
+	modAccepts := zero
+	modHalts := zero
+
+	newlyAccepted := boolOr4(passAccepts, checkAccepts, decrAccepts, modAccepts)
+	acceptedNext := boolOr(accepted, newlyAccepted)
+
+	newlyHalted := boolOr4(passHalts, checkHalts, decrHalts, modHalts)
+	haltedNext := boolOr(halted, newlyHalted)
+
+	becomes1 := boolOr4(pass1, check1, decr1, mod1)
+	becomes2 := boolOr4(pass2, check2, decr2, mod2)
+	becomes3 := boolOr4(pass3, check3, decr3, mod3)
+
+	hbNext := boolOr(becomes3, becomes2)
+	lbNext := boolOr(becomes3, becomes1)
+
+	return hbNext, lbNext, haltedNext, acceptedNext
+}
