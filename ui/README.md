@@ -17,7 +17,7 @@ The Go binary does not serve this; the file is served
 standalone via Python SimpleHTTPServer. WSL2 port-forwards
 localhost, so the URL works in a Windows browser.
 
-## Current design (milestone ui/04-transcript-between)
+## Current design (milestone ui/05-single-pane-baseline)
 
 Vertical stack, top to bottom:
 
@@ -58,10 +58,11 @@ gopher/memory/`:
 ## Git tags marking the iteration
 
 ```
-ui/01-star-appears        f4ccccc  register becomes protagonist
-ui/02-dock-beside         041d2f0  op travels to register without overlap
-ui/03-tape-consumed       2dbbf86  Turing tape slides; history clips
-ui/04-transcript-between  d4a18e1  transcript between register and tape
+ui/01-star-appears          f4ccccc  register becomes protagonist
+ui/02-dock-beside           041d2f0  op travels to register without overlap
+ui/03-tape-consumed         2dbbf86  Turing tape slides; history clips
+ui/04-transcript-between    d4a18e1  transcript between register and tape
+ui/05-single-pane-baseline  18413f6  winning design promoted from Pane C
 ```
 
 `git tag -n` shows the full annotated messages. Each tag

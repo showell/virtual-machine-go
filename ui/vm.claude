@@ -7,7 +7,8 @@ HTML; serve via `python3 -m http.server 8787` in this dir.
 ## Status
 
 - **Label:** WORKHORSE. Stabilized at milestone
-  `ui/04-transcript-between` after ~12 iterations.
+  `ui/05-single-pane-baseline` (promoted from Pane C of
+  `ui/04-transcript-between` after ~12 iterations).
 - **Not stable in shape.** Future iterations are expected;
   the iteration discipline is in `README.md`.
 
