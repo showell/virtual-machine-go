@@ -1,4 +1,24 @@
 <!DOCTYPE html>
+<!--
+  vm.html — Cook-Levin VM step-through simulator
+
+  Design history: 2026-04-16/17 iteration with Steve.
+    Essay: ../../angry-gopher/showell/claude_writings/phase_not_motion.md
+    README: ./README.md
+    Sidecar: ./vm.claude
+    Milestone tags: ui/01-star-appears, ui/02-dock-beside,
+                    ui/03-tape-consumed, ui/04-transcript-between
+
+  Vertical stack (load-bearing order, don't rearrange):
+    register (protagonist, pulses on click)
+      -> transcript (history log, grows downward)
+        -> tape (program buttons, slides up on click)
+  Reading down the column reads past -> present -> future.
+
+  This file currently holds the three-pane voting harness from
+  the last iteration. Promote to single-pane baseline by
+  replacing the .panes block with just Pane C's structure.
+-->
 <html>
 <head>
 <meta charset="utf-8">

@@ -1,0 +1,53 @@
+# vm.html — WORKHORSE (as of 2026-04-17)
+
+Browser-based step-through simulator for the Go VM. Single
+computer, canned 6-instruction program, input=3. Standalone
+HTML; serve via `python3 -m http.server 8787` in this dir.
+
+## Status
+
+- **Label:** WORKHORSE. Stabilized at milestone
+  `ui/04-transcript-between` after ~12 iterations.
+- **Not stable in shape.** Future iterations are expected;
+  the iteration discipline is in `README.md`.
+
+## Structure
+
+Vertical stack: register (dark hardware-style display) →
+transcript (history log) → Turing-style tape (program
+buttons, slides up, clipped viewport). Click the highlighted
+tape instruction to advance one step.
+
+Animations: dock-beside (op label flies from button to
+adjacent to register), register pulse, tape slide, transcript
+slide-in.
+
+## Key invariant
+
+The three elements (register / transcript / tape) are ordered
+vertically in temporal order: past → present → future. This
+ordering IS the causal bridge — don't reorder them. See
+`memory/feedback_temporal_axis_bridge.md`.
+
+## Pointers
+
+- **Narrative:** `~/showell_repos/angry-gopher/showell/claude_writings/phase_not_motion.md`
+- **Memories (auto-memory dir):**
+  `feedback_mutable_state_star.md`,
+  `feedback_temporal_axis_bridge.md`,
+  `feedback_proxy_vs_real_constraint.md`,
+  `project_vm_simulator.md`
+- **Milestone tags in this repo:** `ui/01-star-appears`,
+  `ui/02-dock-beside`, `ui/03-tape-consumed`,
+  `ui/04-transcript-between`
+
+## Don't break
+
+- Register must remain the most prominent, most reactive
+  element. Removing it has been tried and explicitly
+  regressed the UI.
+- The vertical order (register top, transcript middle, tape
+  bottom) is load-bearing for causality to read.
+- The head position on the tape must stay fixed; the tape
+  slides, not the head. Auto-scroll of next button into focus
+  is the reason Steve picked this design.
