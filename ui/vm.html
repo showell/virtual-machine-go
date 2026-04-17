@@ -15,28 +15,23 @@
         -> tape (program buttons, slides up on click)
   Reading down the column reads past -> present -> future.
 
-  This file currently holds the three-pane voting harness from
-  the last iteration. Promote to single-pane baseline by
-  replacing the .panes block with just Pane C's structure.
+  Single-pane canonical design. Click the highlighted instruction
+  in the tape to advance one step.
 -->
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator — preserving transcript with consumed tape</title>
+<title>VM Simulator</title>
 <style>
   :root { --row-h: 2.15em; }
-  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1500px; color: #222; }
+  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 560px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
-  .subtitle { color: #666; margin: 0 0 2em 0; }
+  .subtitle { color: #666; margin: 0 0 1.5em 0; }
   code { background: #f4f4f4; padding: 0.1em 0.3em; border-radius: 3px; }
-
-  .panes { display: flex; gap: 1.5em; align-items: flex-start; }
-  .pane  { flex: 1 1 0; min-width: 0; }
-  .pane h2 { font-size: 1em; margin: 0 0 0.6em 0; color: #333; }
 
   .computer {
     border: 1px solid #999;
-    padding: 1em 1.1em;
+    padding: 1em 1.2em;
     background: #fcfcfc;
     position: relative;
   }
@@ -103,7 +98,6 @@
     margin: 0.7em 0 0.3em 0;
   }
 
-  /* Tape viewport — clipped C-style */
   .tape-viewport {
     position: relative;
     height: calc(var(--row-h) * 4 + 0.6em);
@@ -155,7 +149,6 @@
   .op.done    { background: #e5e5e5; color: #888; text-decoration: line-through; }
   .op .num    { color: #999; font-size: 0.85em; margin-right: 0.3em; }
 
-  /* Transcript styles */
   .transcript-box {
     font-family: ui-monospace, monospace;
     font-size: 0.85em;
@@ -176,56 +169,33 @@
   }
   .transcript-empty { color: #bbb; font-style: italic; }
 
-  /* Pane B — two-column side-by-side */
-  .two-col {
-    display: grid;
-    grid-template-columns: 1fr 1.2fr;
-    gap: 0.8em;
-  }
-  .two-col .col-head {
-    font-size: 0.7em;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #666;
-    margin-bottom: 0.3em;
-  }
-
   .controls { margin-top: 1em; }
   button.reset { padding: 0.4em 1em; cursor: pointer; font-size: 0.9em; }
 </style>
 </head>
 <body>
 
-<h1>VM Simulator &mdash; preserving the transcript</h1>
+<h1>VM Simulator</h1>
 <p class="subtitle">
-  All three panes keep the clipped tape-consume behavior and the dock-beside motion. They differ in where the transcript lives, so the history isn't lost.
+  Program: <code>decr, halve, zero, mod2, halve, zero</code>, input 3. Click the highlighted instruction to advance one step. The tape slides, the register pulses, the transcript accumulates.
 </p>
 
-<div class="panes">
-  <div class="pane">
-    <h2>Pane A &mdash; transcript below tape</h2>
-    <div id="pane-A"></div>
-    <div class="controls"><button class="reset" onclick="resetA()">Reset</button></div>
-  </div>
-  <div class="pane">
-    <h2>Pane B &mdash; tape + transcript side-by-side</h2>
-    <div id="pane-B"></div>
-    <div class="controls"><button class="reset" onclick="resetB()">Reset</button></div>
-  </div>
-  <div class="pane">
-    <h2>Pane C &mdash; transcript between register &amp; tape</h2>
-    <div id="pane-C"></div>
-    <div class="controls"><button class="reset" onclick="resetC()">Reset</button></div>
-  </div>
-</div>
+<div id="computer-root"></div>
+
+<div class="controls"><button class="reset" onclick="reset()">Reset</button></div>
 
 <script>
 const PROGRAM = ["decr", "halve", "zero", "mod2", "halve", "zero"];
 const INITIAL_VALUE = 3;
 
-function makeComputer() {
-  return { input: INITIAL_VALUE, value: INITIAL_VALUE, halted: false, accepted: false, steps: [] };
+let state, step;
+
+function reset() {
+  state = { input: INITIAL_VALUE, value: INITIAL_VALUE, halted: false, accepted: false, steps: [] };
+  step = 0;
+  render();
 }
+
 function applyOp(c, op) {
   const before = c.value;
   switch (op) {
@@ -236,20 +206,90 @@ function applyOp(c, op) {
   }
   return { op, before, after: c.value, halted: c.halted, accepted: c.accepted };
 }
+
 function boxClass(c) {
   if (c.accepted) return "computer accepted";
   if (c.halted)   return "computer halted-rejected";
   return "computer";
 }
 
-function registerNode(c, paneId) {
+function pulseRegister() {
+  const d = document.getElementById("reg");
+  requestAnimationFrame(() => {
+    d.classList.add("pulse");
+    setTimeout(() => d.classList.remove("pulse"), 180);
+  });
+}
+
+function makeProjectile(box, btn, text) {
+  const boxRect = box.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const proj = document.createElement("div");
+  proj.className = "projectile";
+  proj.textContent = text;
+  proj.style.left = (btnRect.left - boxRect.left) + "px";
+  proj.style.top  = (btnRect.top - boxRect.top) + "px";
+  box.appendChild(proj);
+  return proj;
+}
+
+function dockBesideRegister(btn, opText, postArrival) {
+  const box = btn.closest(".computer");
+  const boxRect = box.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const reg = document.getElementById("reg").getBoundingClientRect();
+  const proj = makeProjectile(box, btn, opText);
+
+  const targetX = (reg.left - boxRect.left) - proj.offsetWidth - 10;
+  const targetY = (reg.top  - boxRect.top)  + (reg.height / 2) - (proj.offsetHeight / 2);
+  const dx = targetX - (btnRect.left - boxRect.left);
+  const dy = targetY - (btnRect.top  - boxRect.top);
+
+  requestAnimationFrame(() => { proj.style.transform = `translate(${dx}px, ${dy}px)`; });
+
+  setTimeout(() => {
+    proj.classList.add("docked");
+    proj.style.opacity = "0";
+    pulseRegister();
+    postArrival();
+    setTimeout(() => proj.remove(), 260);
+  }, 340);
+}
+
+function slideTape(step) {
+  const tape = document.getElementById("tape");
+  if (!tape) return;
+  tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
+}
+
+function executeStep(i, btn) {
+  if (i !== step || state.halted) return;
+  dockBesideRegister(btn, PROGRAM[i], () => {
+    const s = applyOp(state, PROGRAM[i]);
+    state.steps.push(s);
+    step = i + 1;
+    slideTape(step);
+    setTimeout(() => render(), 320);
+  });
+}
+
+function render() {
+  const root = document.getElementById("computer-root");
+  root.innerHTML = "";
+  const c = state;
+
+  const box = document.createElement("div");
+  box.className = boxClass(c);
+  box.innerHTML = `<h3>Computer</h3><span class="input-tag">input: ${c.input}</span>`;
+
+  // register (protagonist, top)
   const bay = document.createElement("div");
   bay.className = "register-bay";
   const reg = document.createElement("div");
   reg.className = "register";
   const regDisp = document.createElement("div");
   regDisp.className = "register-display";
-  regDisp.id = paneId + "-reg";
+  regDisp.id = "reg";
   regDisp.textContent = c.value;
   const regLabel = document.createElement("div");
   regLabel.className = "register-label";
@@ -257,10 +297,40 @@ function registerNode(c, paneId) {
   reg.appendChild(regDisp);
   reg.appendChild(regLabel);
   bay.appendChild(reg);
-  return bay;
-}
+  box.appendChild(bay);
 
-function buildTape(c, step, paneId, onClick) {
+  // transcript (history, middle)
+  const tLabel = document.createElement("div");
+  tLabel.className = "section-label";
+  tLabel.textContent = "Transcript";
+  box.appendChild(tLabel);
+
+  const tBox = document.createElement("div");
+  tBox.className = "transcript-box";
+  if (c.steps.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "transcript-empty";
+    empty.textContent = "(no steps yet)";
+    tBox.appendChild(empty);
+  } else {
+    c.steps.forEach((s, i) => {
+      const line = document.createElement("div");
+      line.className = "transcript-line";
+      if (i !== c.steps.length - 1) line.style.animation = "none";
+      let tag = "";
+      if (s.halted) tag = s.accepted ? "  ACCEPTED" : "  rejected";
+      line.textContent = `${i + 1}. ${s.op.padEnd(6)} ${s.before}\u2192${s.after}${tag}`;
+      tBox.appendChild(line);
+    });
+  }
+  box.appendChild(tBox);
+
+  // tape (pending, bottom)
+  const pLabel = document.createElement("div");
+  pLabel.className = "section-label";
+  pLabel.textContent = "Program";
+  box.appendChild(pLabel);
+
   const viewport = document.createElement("div");
   viewport.className = "tape-viewport";
   const mark = document.createElement("div");
@@ -273,7 +343,7 @@ function buildTape(c, step, paneId, onClick) {
 
   const tape = document.createElement("div");
   tape.className = "tape-content";
-  tape.id = paneId + "-tape";
+  tape.id = "tape";
 
   const done = c.halted;
   PROGRAM.forEach((op, i) => {
@@ -285,7 +355,7 @@ function buildTape(c, step, paneId, onClick) {
     else if (i === step && !done) cls += " current";
     b.className = cls;
     b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
-    b.onclick = () => onClick(i, b);
+    b.onclick = () => executeStep(i, b);
     b.disabled = (i !== step) || done;
     row.appendChild(b);
     tape.appendChild(row);
@@ -293,189 +363,12 @@ function buildTape(c, step, paneId, onClick) {
 
   viewport.appendChild(tape);
   if (step > 0) tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
-  return viewport;
-}
+  box.appendChild(viewport);
 
-function transcriptBox(c, paneId) {
-  const box = document.createElement("div");
-  box.className = "transcript-box";
-  box.id = paneId + "-transcript";
-  if (c.steps.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "transcript-empty";
-    empty.textContent = "(no steps yet)";
-    box.appendChild(empty);
-  } else {
-    c.steps.forEach((s, i) => {
-      const line = document.createElement("div");
-      line.className = "transcript-line";
-      if (i === c.steps.length - 1) line.style.animationPlayState = "running";
-      else line.style.animation = "none";
-      let tag = "";
-      if (s.halted) tag = s.accepted ? "  ACCEPTED" : "  rejected";
-      line.textContent = `${i + 1}. ${s.op.padEnd(6)} ${s.before}\u2192${s.after}${tag}`;
-      box.appendChild(line);
-    });
-  }
-  return box;
-}
-
-function pulseRegister(paneId) {
-  const d = document.getElementById(paneId + "-reg");
-  requestAnimationFrame(() => {
-    d.classList.add("pulse");
-    setTimeout(() => d.classList.remove("pulse"), 180);
-  });
-}
-function makeProjectile(box, btn, text) {
-  const boxRect = box.getBoundingClientRect();
-  const btnRect = btn.getBoundingClientRect();
-  const proj = document.createElement("div");
-  proj.className = "projectile";
-  proj.textContent = text;
-  proj.style.left = (btnRect.left - boxRect.left) + "px";
-  proj.style.top  = (btnRect.top - boxRect.top) + "px";
-  box.appendChild(proj);
-  return proj;
-}
-function dockBesideRegister(paneId, btn, opText, postArrival) {
-  const box = btn.closest(".computer");
-  const boxRect = box.getBoundingClientRect();
-  const btnRect = btn.getBoundingClientRect();
-  const reg = document.getElementById(paneId + "-reg").getBoundingClientRect();
-  const proj = makeProjectile(box, btn, opText);
-  const targetX = (reg.left - boxRect.left) - proj.offsetWidth - 10;
-  const targetY = (reg.top  - boxRect.top)  + (reg.height / 2) - (proj.offsetHeight / 2);
-  const dx = targetX - (btnRect.left - boxRect.left);
-  const dy = targetY - (btnRect.top  - boxRect.top);
-  requestAnimationFrame(() => {
-    proj.style.transform = `translate(${dx}px, ${dy}px)`;
-  });
-  setTimeout(() => {
-    proj.classList.add("docked");
-    proj.style.opacity = "0";
-    pulseRegister(paneId);
-    postArrival();
-    setTimeout(() => proj.remove(), 260);
-  }, 340);
-}
-function slideTape(paneId, step) {
-  const tape = document.getElementById(paneId + "-tape");
-  if (!tape) return;
-  tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
-}
-
-function header(c) {
-  return `<h3>Computer</h3><span class="input-tag">input: ${c.input}</span>`;
-}
-function sectionLabel(text) {
-  const d = document.createElement("div");
-  d.className = "section-label";
-  d.textContent = text;
-  return d;
-}
-
-// ===== Pane A — transcript below tape =====
-let stateA, stepA;
-function resetA() { stateA = makeComputer(); stepA = 0; renderA(); }
-function renderA() {
-  const root = document.getElementById("pane-A");
-  root.innerHTML = "";
-  const box = document.createElement("div");
-  box.className = boxClass(stateA);
-  box.innerHTML = header(stateA);
-  box.appendChild(registerNode(stateA, "A"));
-  box.appendChild(sectionLabel("Program"));
-  box.appendChild(buildTape(stateA, stepA, "A", executeA));
-  box.appendChild(sectionLabel("Transcript"));
-  box.appendChild(transcriptBox(stateA, "A"));
   root.appendChild(box);
 }
-function executeA(i, btn) {
-  if (i !== stepA || stateA.halted) return;
-  dockBesideRegister("A", btn, PROGRAM[i], () => {
-    const s = applyOp(stateA, PROGRAM[i]);
-    stateA.steps.push(s);
-    stepA = i + 1;
-    slideTape("A", stepA);
-    setTimeout(() => renderA(), 320);
-  });
-}
 
-// ===== Pane B — tape + transcript side-by-side =====
-let stateB, stepB;
-function resetB() { stateB = makeComputer(); stepB = 0; renderB(); }
-function renderB() {
-  const root = document.getElementById("pane-B");
-  root.innerHTML = "";
-  const box = document.createElement("div");
-  box.className = boxClass(stateB);
-  box.innerHTML = header(stateB);
-  box.appendChild(registerNode(stateB, "B"));
-
-  const twoCol = document.createElement("div");
-  twoCol.className = "two-col";
-
-  const left = document.createElement("div");
-  const lh = document.createElement("div");
-  lh.className = "col-head";
-  lh.textContent = "Program";
-  left.appendChild(lh);
-  left.appendChild(buildTape(stateB, stepB, "B", executeB));
-
-  const right = document.createElement("div");
-  const rh = document.createElement("div");
-  rh.className = "col-head";
-  rh.textContent = "Transcript";
-  right.appendChild(rh);
-  right.appendChild(transcriptBox(stateB, "B"));
-
-  twoCol.appendChild(left);
-  twoCol.appendChild(right);
-  box.appendChild(twoCol);
-  root.appendChild(box);
-}
-function executeB(i, btn) {
-  if (i !== stepB || stateB.halted) return;
-  dockBesideRegister("B", btn, PROGRAM[i], () => {
-    const s = applyOp(stateB, PROGRAM[i]);
-    stateB.steps.push(s);
-    stepB = i + 1;
-    slideTape("B", stepB);
-    setTimeout(() => renderB(), 320);
-  });
-}
-
-// ===== Pane C — transcript between register and tape =====
-let stateC, stepC;
-function resetC() { stateC = makeComputer(); stepC = 0; renderC(); }
-function renderC() {
-  const root = document.getElementById("pane-C");
-  root.innerHTML = "";
-  const box = document.createElement("div");
-  box.className = boxClass(stateC);
-  box.innerHTML = header(stateC);
-  box.appendChild(registerNode(stateC, "C"));
-  box.appendChild(sectionLabel("Transcript"));
-  box.appendChild(transcriptBox(stateC, "C"));
-  box.appendChild(sectionLabel("Program"));
-  box.appendChild(buildTape(stateC, stepC, "C", executeC));
-  root.appendChild(box);
-}
-function executeC(i, btn) {
-  if (i !== stepC || stateC.halted) return;
-  dockBesideRegister("C", btn, PROGRAM[i], () => {
-    const s = applyOp(stateC, PROGRAM[i]);
-    stateC.steps.push(s);
-    stepC = i + 1;
-    slideTape("C", stepC);
-    setTimeout(() => renderC(), 320);
-  });
-}
-
-resetA();
-resetB();
-resetC();
+reset();
 </script>
 
 </body>
