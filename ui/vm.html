@@ -2,12 +2,28 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator — one computer</title>
+<title>VM Simulator — vote on bridge design</title>
 <style>
-  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 520px; color: #222; }
+  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1200px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
-  .subtitle { color: #666; margin: 0 0 1.5em 0; }
+  .subtitle { color: #666; margin: 0 0 2em 0; }
   code { background: #f4f4f4; padding: 0.1em 0.3em; border-radius: 3px; }
+
+  .voting { display: flex; gap: 2em; align-items: flex-start; }
+  .variant { flex: 1 1 0; }
+  .variant h2 {
+    font-size: 1em;
+    margin: 0 0 0.2em 0;
+    font-family: system-ui;
+    color: #333;
+  }
+  .variant .tag {
+    display: block;
+    font-size: 0.8em;
+    color: #666;
+    margin-bottom: 1em;
+    line-height: 1.4;
+  }
 
   .computer {
     border: 1px solid #999;
@@ -17,119 +33,128 @@
   .computer.halted-rejected { background: #fdf1f2; border-color: #d97279; }
   .computer.accepted        { background: #edf7ee; border-color: #2e7d32; }
 
-  .computer h2 {
-    font-size: 1em;
-    margin: 0 0 0.2em 0;
-    font-family: ui-monospace, monospace;
-  }
-  .input-tag {
-    font-size: 0.85em;
-    color: #666;
-    font-family: ui-monospace, monospace;
-    margin-bottom: 0.8em;
-    display: block;
-  }
+  .computer h3 { font-size: 1em; margin: 0 0 0.2em 0; font-family: ui-monospace, monospace; }
+  .input-tag { font-size: 0.85em; color: #666; font-family: ui-monospace, monospace; margin-bottom: 0.8em; display: block; }
 
-  .state { margin-bottom: 1em; font-family: ui-monospace, monospace; font-size: 1em; }
-  .state div { padding: 0.2em 0; }
+  .state { margin-bottom: 1em; font-family: ui-monospace, monospace; font-size: 0.95em; }
+  .state div { padding: 0.15em 0; }
   .state .label { display: inline-block; width: 6em; color: #666; }
   .state .v { font-weight: bold; }
   .state .v.halted  { color: #d97706; }
   .state .v.accepted{ color: #2e7d32; }
 
   .section-label {
-    font-size: 0.75em;
+    font-size: 0.72em;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: #666;
     margin: 0.8em 0 0.3em 0;
   }
 
-  .program { display: flex; flex-direction: column; gap: 0.3em; }
+  /* Shared op button styling */
   .op {
     padding: 0.5em 0.8em;
     font-family: ui-monospace, monospace;
-    font-size: 1em;
+    font-size: 0.95em;
     border: 1px solid #bbb;
     background: #f4f4f4;
     cursor: pointer;
     text-align: left;
   }
-  .op:disabled { cursor: not-allowed; opacity: 0.6; }
+  .op:disabled { cursor: not-allowed; }
   .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.5em - 1px) calc(0.8em - 1px); }
-  .op.done    { background: #e5e5e5; color: #666; text-decoration: line-through; }
-  .op .num    { color: #999; font-size: 0.85em; margin-right: 0.3em; }
+  .op.done    { background: #e5e5e5; color: #666; }
 
-  .transcript {
+  .op .num   { color: #999; font-size: 0.85em; margin-right: 0.3em; }
+  .op .name  { display: inline-block; min-width: 4em; }
+  .op .delta { color: #333; font-weight: normal; margin-left: 0.6em; }
+  .op.done .name { text-decoration: line-through; }
+
+  /* --- Design A: single column, buttons morph --- */
+  .program-A { display: flex; flex-direction: column; gap: 0.3em; }
+
+  /* --- Design B: two-column, row-aligned --- */
+  .program-B {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.3em 0.8em;
+    align-items: center;
+  }
+  .program-B .slot {
     font-family: ui-monospace, monospace;
     font-size: 0.9em;
-    white-space: pre;
     color: #444;
     background: #fafafa;
     border: 1px solid #ddd;
-    padding: 0.5em 0.8em;
-    min-height: 2em;
+    padding: 0.3em 0.6em;
+    min-height: 1em;
+  }
+  .program-B .slot.pending { color: #bbb; background: #fff; border-style: dashed; }
+  .program-B .col-label {
+    font-size: 0.72em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #666;
+    padding: 0.3em 0.6em;
   }
 
   .controls { margin-top: 1em; }
-  button.reset { padding: 0.5em 1.2em; cursor: pointer; }
+  button.reset { padding: 0.4em 1em; cursor: pointer; font-size: 0.9em; }
 </style>
 </head>
 <body>
 
-<h1>VM Simulator &mdash; one computer</h1>
+<h1>Bridge design &mdash; vote on one</h1>
 <p class="subtitle">
-  A single computer runs the program
-  <code>decr, halve, zero, mod2, halve, zero</code>, starting with input 3.
-  Click the highlighted instruction to execute one step.
+  Single computer, program <code>decr, halve, zero, mod2, halve, zero</code>, input 3. Two UIs side-by-side;
+  each is independently interactive. The question: which bridges click-to-effect more clearly?
 </p>
 
-<div id="computer-root"></div>
+<div class="voting">
+  <div class="variant">
+    <h2>Design A &mdash; button extends in place</h2>
+    <span class="tag">
+      After clicking a step, that row shows the delta inline (button text extends with <code>before&rarr;after</code>).
+      The program list <em>becomes</em> the transcript. No separate transcript section — zero spatial distance between cause and effect.
+    </span>
+    <div id="variant-A"></div>
+    <div class="controls"><button class="reset" onclick="resetA()">Reset A</button></div>
+  </div>
 
-<div class="controls">
-  <button class="reset" onclick="reset()">Reset</button>
+  <div class="variant">
+    <h2>Design B &mdash; aligned two-column grid</h2>
+    <span class="tag">
+      Buttons on the left, transcript slots on the right, strictly row-aligned. Click row N&rsquo;s button, the slot immediately
+      beside it fills in. Horizontal adjacency provides the bridge; the program and transcript stay visually distinct but linked by row.
+    </span>
+    <div id="variant-B"></div>
+    <div class="controls"><button class="reset" onclick="resetB()">Reset B</button></div>
+  </div>
 </div>
 
 <script>
 const PROGRAM = ["decr", "halve", "zero", "mod2", "halve", "zero"];
 const INITIAL_VALUE = 3;
 
-let computer, step;
-
-function reset() {
-  computer = {
-    name:      "Computer",
+function makeComputer() {
+  return {
     input:     INITIAL_VALUE,
     value:     INITIAL_VALUE,
     halted:    false,
     accepted:  false,
-    transcript: [],
+    steps:     [],   // { op, before, after, halted, accepted } per executed step
   };
-  step = 0;
-  render();
 }
 
 function applyOp(c, op) {
+  const before = c.value;
   switch (op) {
     case "halve": c.value = Math.floor(c.value / 2); break;
     case "zero":  if (c.value === 0) { c.halted = true; c.accepted = true; } break;
     case "decr":  if (c.value === 0) { c.halted = true; } else { c.value--; } break;
     case "mod2":  c.value = c.value % 2; break;
   }
-}
-
-function executeStep(i) {
-  if (i !== step || computer.halted) return;
-  const op = PROGRAM[i];
-  const before = computer.value;
-  applyOp(computer, op);
-  const stepNum = String(i + 1);
-  const opPad = op.padEnd(6);
-  let line = `${stepNum}  ${opPad}  ${before}\u2192${computer.value}`;
-  if (computer.halted) line += computer.accepted ? "  ACCEPTED" : "  rejected";
-  computer.transcript.push(line);
-  step = i + 1;
-  render();
+  return { op, before, after: c.value, halted: c.halted, accepted: c.accepted };
 }
 
 function boxClass(c) {
@@ -138,66 +163,130 @@ function boxClass(c) {
   return "computer";
 }
 
-function render() {
-  const root = document.getElementById("computer-root");
-  root.innerHTML = "";
-  const c = computer;
+function stateBlock(c) {
+  return `<div><span class="label">value:</span>    <span class="v">${c.value}</span></div>` +
+         `<div><span class="label">halted:</span>   <span class="v ${c.halted ? "halted" : ""}">${c.halted}</span></div>` +
+         `<div><span class="label">accepted:</span> <span class="v ${c.accepted ? "accepted" : ""}">${c.accepted}</span></div>`;
+}
+
+// ---------- Design A ----------
+let stateA, stepA;
+function resetA() { stateA = makeComputer(); stepA = 0; renderA(); }
+function executeA(i) {
+  if (i !== stepA || stateA.halted) return;
+  const s = applyOp(stateA, PROGRAM[i]);
+  stateA.steps.push(s);
+  stepA = i + 1;
+  renderA();
+}
+function renderA() {
+  const root = document.getElementById("variant-A");
+  const c = stateA;
   const done = c.halted;
+  root.innerHTML = "";
 
   const box = document.createElement("div");
   box.className = boxClass(c);
-
-  const h = document.createElement("h2");
-  h.textContent = c.name;
-  box.appendChild(h);
-
-  const input = document.createElement("span");
-  input.className = "input-tag";
-  input.textContent = "input: " + c.input;
-  box.appendChild(input);
-
-  const state = document.createElement("div");
-  state.className = "state";
-  state.innerHTML =
-    `<div><span class="label">value:</span>    <span class="v">${c.value}</span></div>` +
-    `<div><span class="label">halted:</span>   <span class="v ${c.halted ? "halted" : ""}">${c.halted}</span></div>` +
-    `<div><span class="label">accepted:</span> <span class="v ${c.accepted ? "accepted" : ""}">${c.accepted}</span></div>`;
-  box.appendChild(state);
-
-  const pl = document.createElement("div");
-  pl.className = "section-label";
-  pl.textContent = "Program";
-  box.appendChild(pl);
+  box.innerHTML =
+    `<h3>Computer</h3>` +
+    `<span class="input-tag">input: ${c.input}</span>` +
+    `<div class="state">${stateBlock(c)}</div>` +
+    `<div class="section-label">Program</div>`;
 
   const prog = document.createElement("div");
-  prog.className = "program";
+  prog.className = "program-A";
+
   PROGRAM.forEach((op, i) => {
     const b = document.createElement("button");
     let cls = "op";
-    if (i < step) cls += " done";
-    else if (i === step && !done) cls += " current";
+    if (i < stepA) cls += " done";
+    else if (i === stepA && !done) cls += " current";
     b.className = cls;
-    b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
-    b.onclick = () => executeStep(i);
-    b.disabled = (i !== step) || done;
+
+    const numSpan   = `<span class="num">${i + 1}.</span>`;
+    const nameSpan  = `<span class="name">${op}</span>`;
+    let deltaSpan   = "";
+    if (i < stepA) {
+      const s = c.steps[i];
+      let tag = "";
+      if (s.halted) tag = s.accepted ? "  ACCEPTED" : "  rejected";
+      deltaSpan = `<span class="delta">${s.before}\u2192${s.after}${tag}</span>`;
+    }
+
+    b.innerHTML = numSpan + nameSpan + deltaSpan;
+    b.onclick = () => executeA(i);
+    b.disabled = (i !== stepA) || done;
     prog.appendChild(b);
   });
+
   box.appendChild(prog);
-
-  const tl = document.createElement("div");
-  tl.className = "section-label";
-  tl.textContent = "Transcript";
-  box.appendChild(tl);
-
-  const tr = document.createElement("div");
-  tr.className = "transcript";
-  tr.textContent = c.transcript.length ? c.transcript.join("\n") : "(no steps yet)";
-  box.appendChild(tr);
-
   root.appendChild(box);
 }
 
-reset();
+// ---------- Design B ----------
+let stateB, stepB;
+function resetB() { stateB = makeComputer(); stepB = 0; renderB(); }
+function executeB(i) {
+  if (i !== stepB || stateB.halted) return;
+  const s = applyOp(stateB, PROGRAM[i]);
+  stateB.steps.push(s);
+  stepB = i + 1;
+  renderB();
+}
+function renderB() {
+  const root = document.getElementById("variant-B");
+  const c = stateB;
+  const done = c.halted;
+  root.innerHTML = "";
+
+  const box = document.createElement("div");
+  box.className = boxClass(c);
+  box.innerHTML =
+    `<h3>Computer</h3>` +
+    `<span class="input-tag">input: ${c.input}</span>` +
+    `<div class="state">${stateBlock(c)}</div>`;
+
+  // Grid: button | slot
+  const grid = document.createElement("div");
+  grid.className = "program-B";
+
+  // column labels
+  const lh1 = document.createElement("div"); lh1.className = "col-label"; lh1.textContent = "Program";
+  const lh2 = document.createElement("div"); lh2.className = "col-label"; lh2.textContent = "Transcript";
+  grid.appendChild(lh1);
+  grid.appendChild(lh2);
+
+  PROGRAM.forEach((op, i) => {
+    const b = document.createElement("button");
+    let cls = "op";
+    if (i < stepB) cls += " done";
+    else if (i === stepB && !done) cls += " current";
+    b.className = cls;
+    b.innerHTML = `<span class="num">${i + 1}.</span><span class="name">${op}</span>`;
+    b.onclick = () => executeB(i);
+    b.disabled = (i !== stepB) || done;
+    grid.appendChild(b);
+
+    const slot = document.createElement("div");
+    if (i < stepB) {
+      const s = c.steps[i];
+      let tag = "";
+      if (s.halted) tag = s.accepted ? "  ACCEPTED" : "  rejected";
+      slot.className = "slot";
+      slot.textContent = `${s.before}\u2192${s.after}${tag}`;
+    } else {
+      slot.className = "slot pending";
+      slot.textContent = "—";
+    }
+    grid.appendChild(slot);
+  });
+
+  box.appendChild(grid);
+  root.appendChild(box);
+}
+
+resetA();
+resetB();
 </script>
 
 </body>
