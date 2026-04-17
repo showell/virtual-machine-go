@@ -2,8 +2,11 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator — three motion variants</title>
+<title>VM Simulator — Turing tape variants</title>
 <style>
+  :root {
+    --row-h: 2.15em;
+  }
   body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1500px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
   .subtitle { color: #666; margin: 0 0 2em 0; }
@@ -11,12 +14,7 @@
 
   .panes { display: flex; gap: 1.5em; align-items: flex-start; }
   .pane  { flex: 1 1 0; min-width: 0; }
-  .pane h2 {
-    font-size: 1em;
-    margin: 0 0 0.6em 0;
-    font-family: system-ui;
-    color: #333;
-  }
+  .pane h2 { font-size: 1em; margin: 0 0 0.6em 0; color: #333; }
 
   .computer {
     border: 1px solid #999;
@@ -34,7 +32,6 @@
     flex-direction: column;
     align-items: center;
     margin: 0.4em 0 1em 0;
-    position: relative;
   }
   .register { display: flex; flex-direction: column; align-items: center; gap: 0.2em; }
   .register-label {
@@ -57,7 +54,6 @@
     border-radius: 6px;
     box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
     transition: transform 120ms ease-out, color 120ms ease-out, background 120ms ease-out;
-    position: relative;
   }
   .register-display.pulse {
     transform: scale(1.12);
@@ -65,7 +61,7 @@
     background: #ca8a04;
   }
 
-  /* Projectile (flying op label) */
+  /* Projectile (flying op label) — shared by all panes */
   .projectile {
     position: absolute;
     font-family: ui-monospace, monospace;
@@ -80,51 +76,7 @@
     transition: transform 320ms cubic-bezier(0.4, 1.6, 0.6, 1), opacity 220ms ease-out;
     border-radius: 4px;
   }
-  .projectile.docked {
-    /* stays at the target for a moment */
-    transition: opacity 260ms ease-out;
-  }
-
-  /* Splash ring for Pane B */
-  .splash-ring {
-    position: absolute;
-    pointer-events: none;
-    border-radius: 50%;
-    border: 3px solid #ff8c00;
-    opacity: 0.9;
-    z-index: 8;
-    animation: splash-expand 500ms ease-out forwards;
-  }
-  @keyframes splash-expand {
-    0%   { transform: scale(0.3); opacity: 0.9; }
-    100% { transform: scale(2.4); opacity: 0; }
-  }
-
-  /* Port for Pane C */
-  .port {
-    margin-bottom: 0.3em;
-    width: 4.5em;
-    height: 1.5em;
-    border: 2px dashed #888;
-    border-radius: 4px 4px 0 0;
-    border-bottom: none;
-    background: #fafafa;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: ui-monospace, monospace;
-    font-size: 0.72em;
-    color: #888;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    position: relative;
-    transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
-  }
-  .port.flash {
-    background: #fff3bf;
-    border-color: #ff8c00;
-    color: #a66200;
-  }
+  .projectile.docked { transition: opacity 260ms ease-out; }
 
   .section-label {
     font-size: 0.7em;
@@ -137,12 +89,57 @@
   }
   .section-label .a { min-width: 7em; padding-left: 2px; }
 
-  .program-grid { display: flex; flex-direction: column; gap: 0.25em; }
-  .row { display: flex; gap: 0.6em; align-items: stretch; }
+  /* Tape viewport & content */
+  .tape-viewport {
+    position: relative;
+  }
+  .tape-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25em;
+    transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .row { display: flex; gap: 0.6em; align-items: stretch; min-height: var(--row-h); }
+
+  /* Pane B: tall viewport, head in the middle, no clipping */
+  .tape-viewport.variant-B {
+    min-height: calc(var(--row-h) * 6 + 4em);
+    padding-top: calc(var(--row-h) * 2 + 0.5em);
+  }
+  /* Pane C: short viewport, head at top, clips upward */
+  .tape-viewport.variant-C {
+    height: calc(var(--row-h) * 4 + 0.6em);
+    overflow: hidden;
+  }
+
+  /* Head marker — fixed position within viewport */
+  .head-marker {
+    position: absolute;
+    left: -1.6em;
+    width: 1.4em;
+    font-family: ui-monospace, monospace;
+    font-size: 1.1em;
+    color: #ff8c00;
+    text-align: center;
+    pointer-events: none;
+  }
+  .head-underline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: #ff8c00;
+    opacity: 0.25;
+    pointer-events: none;
+  }
+  .tape-viewport.variant-B .head-marker  { top: calc(var(--row-h) * 2 + 0.5em + var(--row-h) / 2); transform: translateY(-50%); }
+  .tape-viewport.variant-B .head-underline { top: calc(var(--row-h) * 2 + 0.5em + var(--row-h) - 2px); }
+  .tape-viewport.variant-C .head-marker  { top: calc(var(--row-h) / 2); transform: translateY(-50%); }
+  .tape-viewport.variant-C .head-underline { top: calc(var(--row-h) - 2px); }
 
   .op {
     flex: 0 0 auto;
-    padding: 0.45em 0.7em;
+    padding: 0.4em 0.7em;
     font-family: ui-monospace, monospace;
     font-size: 0.9em;
     border: 1px solid #bbb;
@@ -153,8 +150,8 @@
     position: relative;
   }
   .op:disabled { cursor: not-allowed; }
-  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.45em - 1px) calc(0.7em - 1px); }
-  .op.done    { background: #e5e5e5; color: #666; text-decoration: line-through; }
+  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.4em - 1px) calc(0.7em - 1px); }
+  .op.done    { background: #e5e5e5; color: #888; text-decoration: line-through; }
   .op .num    { color: #999; font-size: 0.85em; margin-right: 0.3em; }
 
   .slot {
@@ -164,7 +161,7 @@
     color: #444;
     background: #fafafa;
     border: 1px solid #ddd;
-    padding: 0.4em 0.55em;
+    padding: 0.35em 0.55em;
     min-height: 1em;
     display: flex;
     align-items: center;
@@ -177,24 +174,24 @@
 </head>
 <body>
 
-<h1>VM Simulator &mdash; three motion variants</h1>
+<h1>VM Simulator &mdash; Turing tape variants</h1>
 <p class="subtitle">
-  Same computer, three ways of showing the instruction <em>travel to</em> the register without overlapping it. Click around in each.
+  All three panes use dock-beside motion. They differ in whether the program is a static list (A), a tape that slides past a fixed head with history visible (B), or a tape consumed into a clipped viewport (C).
 </p>
 
 <div class="panes">
   <div class="pane">
-    <h2>Pane A</h2>
+    <h2>Pane A &mdash; tape stationary (control)</h2>
     <div id="pane-A"></div>
     <div class="controls"><button class="reset" onclick="resetA()">Reset</button></div>
   </div>
   <div class="pane">
-    <h2>Pane B</h2>
+    <h2>Pane B &mdash; tape slides, history visible</h2>
     <div id="pane-B"></div>
     <div class="controls"><button class="reset" onclick="resetB()">Reset</button></div>
   </div>
   <div class="pane">
-    <h2>Pane C</h2>
+    <h2>Pane C &mdash; tape slides, history consumed</h2>
     <div id="pane-C"></div>
     <div class="controls"><button class="reset" onclick="resetC()">Reset</button></div>
   </div>
@@ -225,7 +222,8 @@ function boxClass(c) {
   return "computer";
 }
 
-function buildBaseBox(c, step, paneId, onClick, withPort) {
+/* variant: 'A' | 'B' | 'C' */
+function buildBaseBox(c, step, paneId, variant, onClick) {
   const box = document.createElement("div");
   box.className = boxClass(c);
   box.innerHTML =
@@ -234,24 +232,15 @@ function buildBaseBox(c, step, paneId, onClick, withPort) {
 
   const bay = document.createElement("div");
   bay.className = "register-bay";
-
-  if (withPort) {
-    const port = document.createElement("div");
-    port.className = "port";
-    port.id = paneId + "-port";
-    port.textContent = "in";
-    bay.appendChild(port);
-  }
-
   const reg = document.createElement("div");
   reg.className = "register";
-  const regLabel = document.createElement("div");
-  regLabel.className = "register-label";
-  regLabel.textContent = "register";
   const regDisp = document.createElement("div");
   regDisp.className = "register-display";
   regDisp.id = paneId + "-reg";
   regDisp.textContent = c.value;
+  const regLabel = document.createElement("div");
+  regLabel.className = "register-label";
+  regLabel.textContent = "register";
   reg.appendChild(regDisp);
   reg.appendChild(regLabel);
   bay.appendChild(reg);
@@ -262,8 +251,25 @@ function buildBaseBox(c, step, paneId, onClick, withPort) {
   header.innerHTML = `<span class="a">Program</span><span>Transcript</span>`;
   box.appendChild(header);
 
-  const grid = document.createElement("div");
-  grid.className = "program-grid";
+  // Viewport
+  const viewport = document.createElement("div");
+  viewport.className = "tape-viewport" + (variant === "A" ? "" : " variant-" + variant);
+
+  // Head marker (only for B & C)
+  if (variant !== "A") {
+    const mark = document.createElement("div");
+    mark.className = "head-marker";
+    mark.textContent = "\u25B6"; // ▶
+    viewport.appendChild(mark);
+    const ul = document.createElement("div");
+    ul.className = "head-underline";
+    viewport.appendChild(ul);
+  }
+
+  const tape = document.createElement("div");
+  tape.className = "tape-content";
+  tape.id = paneId + "-tape";
+
   const done = c.halted;
   PROGRAM.forEach((op, i) => {
     const row = document.createElement("div");
@@ -290,9 +296,18 @@ function buildBaseBox(c, step, paneId, onClick, withPort) {
       slot.textContent = "—";
     }
     row.appendChild(slot);
-    grid.appendChild(row);
+    tape.appendChild(row);
   });
-  box.appendChild(grid);
+
+  viewport.appendChild(tape);
+  box.appendChild(viewport);
+
+  // Apply slide offset for B & C based on step.
+  if (variant !== "A" && step > 0) {
+    // No transition on initial render; direct jump via inline style.
+    tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
+  }
+
   return box;
 }
 
@@ -316,25 +331,15 @@ function makeProjectile(box, btn, text) {
   return proj;
 }
 
-// ===== Pane A — dock beside register =====
-let stateA, stepA;
-function resetA() { stateA = makeComputer(); stepA = 0; renderA(); }
-function renderA(pulse) {
-  const root = document.getElementById("pane-A");
-  root.innerHTML = "";
-  const box = buildBaseBox(stateA, stepA, "A", executeA, false);
-  root.appendChild(box);
-  if (pulse) pulseRegister("A");
-}
-function executeA(i, btn) {
-  if (i !== stepA || stateA.halted) return;
+/* shared: animate projectile to dock beside register, pulse,
+   then (for B/C) slide tape. `postArrival` runs at arrival. */
+function dockBesideRegister(paneId, btn, opText, postArrival) {
   const box = btn.closest(".computer");
   const boxRect = box.getBoundingClientRect();
   const btnRect = btn.getBoundingClientRect();
-  const reg = document.getElementById("A-reg").getBoundingClientRect();
-  const proj = makeProjectile(box, btn, PROGRAM[i]);
+  const reg = document.getElementById(paneId + "-reg").getBoundingClientRect();
+  const proj = makeProjectile(box, btn, opText);
 
-  // land beside the register (to its left)
   const targetX = (reg.left - boxRect.left) - proj.offsetWidth - 10;
   const targetY = (reg.top  - boxRect.top)  + (reg.height / 2) - (proj.offsetHeight / 2);
   const dx = targetX - (btnRect.left - boxRect.left);
@@ -347,106 +352,73 @@ function executeA(i, btn) {
   setTimeout(() => {
     proj.classList.add("docked");
     proj.style.opacity = "0";
-    pulseRegister("A");
+    pulseRegister(paneId);
+    postArrival();
+    setTimeout(() => { proj.remove(); }, 260);
+  }, 340);
+}
+
+function slideTape(paneId, step) {
+  const tape = document.getElementById(paneId + "-tape");
+  if (!tape) return;
+  tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
+}
+
+// ===== Pane A — static =====
+let stateA, stepA;
+function resetA() { stateA = makeComputer(); stepA = 0; renderA(); }
+function renderA() {
+  const root = document.getElementById("pane-A");
+  root.innerHTML = "";
+  root.appendChild(buildBaseBox(stateA, stepA, "A", "A", executeA));
+}
+function executeA(i, btn) {
+  if (i !== stepA || stateA.halted) return;
+  dockBesideRegister("A", btn, PROGRAM[i], () => {
     const s = applyOp(stateA, PROGRAM[i]);
     stateA.steps.push(s);
     stepA = i + 1;
-    setTimeout(() => { proj.remove(); renderA(false); }, 260);
-  }, 340);
+    setTimeout(() => renderA(), 220);
+  });
 }
 
-// ===== Pane B — impact + splash ring =====
+// ===== Pane B — tape slides, history visible =====
 let stateB, stepB;
 function resetB() { stateB = makeComputer(); stepB = 0; renderB(); }
-function renderB(pulse) {
+function renderB() {
   const root = document.getElementById("pane-B");
   root.innerHTML = "";
-  const box = buildBaseBox(stateB, stepB, "B", executeB, false);
-  root.appendChild(box);
-  if (pulse) pulseRegister("B");
+  root.appendChild(buildBaseBox(stateB, stepB, "B", "B", executeB));
 }
 function executeB(i, btn) {
   if (i !== stepB || stateB.halted) return;
-  const box = btn.closest(".computer");
-  const boxRect = box.getBoundingClientRect();
-  const btnRect = btn.getBoundingClientRect();
-  const reg = document.getElementById("B-reg").getBoundingClientRect();
-  const proj = makeProjectile(box, btn, PROGRAM[i]);
-
-  // land on top edge of register (center horizontally, just above top)
-  const targetX = (reg.left - boxRect.left) + (reg.width / 2) - (proj.offsetWidth / 2);
-  const targetY = (reg.top  - boxRect.top)  - proj.offsetHeight - 6;
-  const dx = targetX - (btnRect.left - boxRect.left);
-  const dy = targetY - (btnRect.top  - boxRect.top);
-
-  requestAnimationFrame(() => {
-    proj.style.transform = `translate(${dx}px, ${dy}px)`;
-  });
-
-  setTimeout(() => {
-    // splash ring emanating from register center
-    const ring = document.createElement("div");
-    ring.className = "splash-ring";
-    const size = Math.max(reg.width, reg.height) + 20;
-    ring.style.width  = size + "px";
-    ring.style.height = size + "px";
-    ring.style.left = ((reg.left - boxRect.left) + reg.width / 2 - size / 2) + "px";
-    ring.style.top  = ((reg.top  - boxRect.top)  + reg.height / 2 - size / 2) + "px";
-    box.appendChild(ring);
-    setTimeout(() => ring.remove(), 520);
-
-    proj.style.opacity = "0";
-    pulseRegister("B");
+  dockBesideRegister("B", btn, PROGRAM[i], () => {
     const s = applyOp(stateB, PROGRAM[i]);
     stateB.steps.push(s);
     stepB = i + 1;
-    setTimeout(() => { proj.remove(); renderB(false); }, 260);
-  }, 340);
+    // Slide the tape before re-render (keeps the slide smooth).
+    slideTape("B", stepB);
+    setTimeout(() => renderB(), 320);
+  });
 }
 
-// ===== Pane C — port entry =====
+// ===== Pane C — tape slides, history consumed =====
 let stateC, stepC;
 function resetC() { stateC = makeComputer(); stepC = 0; renderC(); }
-function renderC(pulse) {
+function renderC() {
   const root = document.getElementById("pane-C");
   root.innerHTML = "";
-  const box = buildBaseBox(stateC, stepC, "C", executeC, true);
-  root.appendChild(box);
-  if (pulse) pulseRegister("C");
+  root.appendChild(buildBaseBox(stateC, stepC, "C", "C", executeC));
 }
 function executeC(i, btn) {
   if (i !== stepC || stateC.halted) return;
-  const box = btn.closest(".computer");
-  const boxRect = box.getBoundingClientRect();
-  const btnRect = btn.getBoundingClientRect();
-  const port = document.getElementById("C-port");
-  const portRect = port.getBoundingClientRect();
-  const proj = makeProjectile(box, btn, PROGRAM[i]);
-
-  // land at port (center horizontally and vertically of the port)
-  const targetX = (portRect.left - boxRect.left) + (portRect.width / 2) - (proj.offsetWidth / 2);
-  const targetY = (portRect.top  - boxRect.top)  + (portRect.height / 2) - (proj.offsetHeight / 2);
-  const dx = targetX - (btnRect.left - boxRect.left);
-  const dy = targetY - (btnRect.top  - boxRect.top);
-
-  requestAnimationFrame(() => {
-    proj.style.transform = `translate(${dx}px, ${dy}px) scale(0.7)`;
+  dockBesideRegister("C", btn, PROGRAM[i], () => {
+    const s = applyOp(stateC, PROGRAM[i]);
+    stateC.steps.push(s);
+    stepC = i + 1;
+    slideTape("C", stepC);
+    setTimeout(() => renderC(), 320);
   });
-
-  setTimeout(() => {
-    // Port flashes; projectile shrinks/disappears into it.
-    port.classList.add("flash");
-    proj.style.transform = `translate(${dx}px, ${dy}px) scale(0)`;
-    proj.style.opacity = "0";
-    setTimeout(() => {
-      port.classList.remove("flash");
-      pulseRegister("C");
-      const s = applyOp(stateC, PROGRAM[i]);
-      stateC.steps.push(s);
-      stepC = i + 1;
-      setTimeout(() => { proj.remove(); renderC(false); }, 140);
-    }, 200);
-  }, 340);
 }
 
 resetA();
