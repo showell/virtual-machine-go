@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<!--
+  opcodes.html — standalone reference-card component for the
+  four VM opcodes. Two drafts side-by-side for first-round
+  iteration. Will eventually embed into tutorial pages.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Opcode reference — two drafts</title>
+<style>
+  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1100px; color: #222; }
+  h1 { font-size: 1.4em; margin-bottom: 0.2em; }
+  .subtitle { color: #666; margin: 0 0 1.5em 0; font-size: 0.9em; }
+  code { background: #f4f4f4; padding: 0.1em 0.3em; border-radius: 3px; font-family: ui-monospace, monospace; }
+
+  .drafts { display: flex; gap: 2.5em; align-items: flex-start; }
+  .draft  { flex: 1 1 0; }
+  .draft > h2 {
+    font-size: 1em;
+    margin: 0 0 0.4em 0;
+    color: #333;
+  }
+  .draft > .tag {
+    display: block;
+    font-size: 0.78em;
+    color: #666;
+    margin-bottom: 1em;
+    line-height: 1.4;
+  }
+
+  /* ============================================================
+     Draft A — compact transition table
+     ============================================================ */
+  .draft-a table {
+    border-collapse: collapse;
+    font-family: ui-monospace, monospace;
+    font-size: 0.95em;
+  }
+  .draft-a caption {
+    font-family: system-ui;
+    font-size: 0.75em;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #666;
+    text-align: left;
+    padding-bottom: 0.4em;
+  }
+  .draft-a th, .draft-a td {
+    border: 1px solid #ccc;
+    padding: 0.5em 0.8em;
+    text-align: center;
+    min-width: 3.6em;
+  }
+  .draft-a th {
+    background: #f4f4f4;
+    font-weight: normal;
+    font-size: 0.85em;
+    color: #666;
+  }
+  .draft-a td.op {
+    font-weight: bold;
+    text-align: left;
+    background: #1f2937;
+    color: #fff;
+    letter-spacing: 0.03em;
+  }
+  .draft-a td.accept { background: #dcfce7; color: #14532d; font-weight: bold; font-size: 0.8em; letter-spacing: 0.05em; }
+  .draft-a td.reject { background: #fee2e2; color: #991b1b; font-weight: bold; font-size: 0.8em; letter-spacing: 0.05em; }
+  .draft-a td.noop   { color: #bbb; }
+
+  .draft-a .descriptions {
+    margin-top: 0.9em;
+    font-size: 0.85em;
+    color: #444;
+    line-height: 1.5;
+  }
+  .draft-a .descriptions div { padding: 0.1em 0; }
+  .draft-a .descriptions .n { font-family: ui-monospace, monospace; font-weight: bold; color: #1f2937; display: inline-block; min-width: 4em; }
+
+  /* ============================================================
+     Draft B — per-opcode cards
+     ============================================================ */
+  .draft-b .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8em;
+  }
+  .draft-b .card {
+    border: 1px solid #ccc;
+    background: #fff;
+    padding: 0.7em 0.9em;
+  }
+  .draft-b .card h3 {
+    font-family: ui-monospace, monospace;
+    font-size: 1em;
+    margin: 0 0 0.2em 0;
+    background: #1f2937;
+    color: #fff;
+    padding: 0.2em 0.5em;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .draft-b .card .desc {
+    font-size: 0.85em;
+    color: #555;
+    margin: 0.3em 0 0.6em 0;
+    line-height: 1.4;
+  }
+  .draft-b .card .rules {
+    font-family: ui-monospace, monospace;
+    font-size: 0.9em;
+    line-height: 1.6;
+    color: #333;
+  }
+  .draft-b .card .rules .rule { display: block; }
+  .draft-b .card .rules .arr { color: #888; margin: 0 0.4em; }
+  .draft-b .card .rules .accept {
+    color: #14532d;
+    background: #dcfce7;
+    padding: 0 0.35em;
+    border-radius: 2px;
+    font-size: 0.85em;
+    font-weight: bold;
+  }
+  .draft-b .card .rules .reject {
+    color: #991b1b;
+    background: #fee2e2;
+    padding: 0 0.35em;
+    border-radius: 2px;
+    font-size: 0.85em;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<h1>Opcode reference &mdash; two drafts</h1>
+<p class="subtitle">
+  Reference card for the four VM opcodes. Both drafts show the same rules. Pick the style that reads better; we'll iterate from there.
+</p>
+
+<div class="drafts">
+
+  <!-- ======== Draft A — compact transition table ======== -->
+  <div class="draft draft-a">
+    <h2>Draft A &mdash; transition table</h2>
+    <span class="tag">One row per opcode; one column per input value. Each cell is the new AX after running the opcode (or ACCEPT / REJECT for halting cases). "—" means AX is unchanged.</span>
+
+    <table>
+      <caption>What each opcode does to AX</caption>
+      <thead>
+        <tr>
+          <th></th><th>AX = 0</th><th>AX = 1</th><th>AX = 2</th><th>AX = 3</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="op">halve</td><td>0</td><td>0</td><td>1</td><td>1</td></tr>
+        <tr><td class="op">zero</td><td class="accept">ACCEPT</td><td class="noop">—</td><td class="noop">—</td><td class="noop">—</td></tr>
+        <tr><td class="op">decr</td><td class="reject">REJECT</td><td>0</td><td>1</td><td>2</td></tr>
+        <tr><td class="op">mod2</td><td>0</td><td>1</td><td>0</td><td>1</td></tr>
+      </tbody>
+    </table>
+
+    <div class="descriptions">
+      <div><span class="n">halve</span> integer divide by 2.</div>
+      <div><span class="n">zero</span> halt and accept if AX is 0; else no-op.</div>
+      <div><span class="n">decr</span> subtract 1; halt rejecting if AX is already 0.</div>
+      <div><span class="n">mod2</span> replace AX with its low bit (parity).</div>
+    </div>
+  </div>
+
+  <!-- ======== Draft B — per-opcode cards ======== -->
+  <div class="draft draft-b">
+    <h2>Draft B &mdash; per-opcode cards</h2>
+    <span class="tag">One small card per opcode. Short title-cased description above the concrete mapping. Same information as Draft A, redistributed across four focused units instead of one grid.</span>
+
+    <div class="cards">
+
+      <div class="card">
+        <h3>halve</h3>
+        <p class="desc">Integer divide AX by 2. Collapses pairs to their quotient.</p>
+        <div class="rules">
+          <span class="rule">0 <span class="arr">→</span> 0</span>
+          <span class="rule">1 <span class="arr">→</span> 0</span>
+          <span class="rule">2 <span class="arr">→</span> 1</span>
+          <span class="rule">3 <span class="arr">→</span> 1</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>zero</h3>
+        <p class="desc">Halt and accept if AX is 0; otherwise no-op and continue.</p>
+        <div class="rules">
+          <span class="rule">0 <span class="arr">→</span> <span class="accept">ACCEPT</span></span>
+          <span class="rule">1 <span class="arr">→</span> 1 (continue)</span>
+          <span class="rule">2 <span class="arr">→</span> 2 (continue)</span>
+          <span class="rule">3 <span class="arr">→</span> 3 (continue)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>decr</h3>
+        <p class="desc">Subtract 1 from AX. Halts rejecting if AX is already 0.</p>
+        <div class="rules">
+          <span class="rule">0 <span class="arr">→</span> <span class="reject">REJECT</span></span>
+          <span class="rule">1 <span class="arr">→</span> 0</span>
+          <span class="rule">2 <span class="arr">→</span> 1</span>
+          <span class="rule">3 <span class="arr">→</span> 2</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>mod2</h3>
+        <p class="desc">Replace AX with its parity — 0 for even, 1 for odd.</p>
+        <div class="rules">
+          <span class="rule">0 <span class="arr">→</span> 0</span>
+          <span class="rule">1 <span class="arr">→</span> 1</span>
+          <span class="rule">2 <span class="arr">→</span> 0</span>
+          <span class="rule">3 <span class="arr">→</span> 1</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

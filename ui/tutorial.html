@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<!--
+  tutorial.html — narrative frame-by-frame presentation for
+  the Cook-Levin VM.
+
+  Three pages:
+    1. Welcome + opcode reference (Draft B cards)
+    2. How the VM works (single-computer simulator)
+    3. All four inputs at once (lockstep parallel view)
+
+  Reuses the winning design language from ui/06-color-pass:
+    - Clean modern slate register, indigo pulse
+    - Green call-to-action button
+    - C-compacted layout, no section labels
+    - Dock-beside motion, Turing tape consumed from clipped viewport
+    - Transcript between register and tape
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Cook-Levin VM — Tutorial</title>
+<style>
+  :root { --row-h: 2em; }
+  body { font-family: system-ui, sans-serif; padding: 1.5em; max-width: 1250px; margin: 0 auto; color: #222; }
+
+  /* ============ Chrome ============ */
+  .tutorial-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.4em;
+    gap: 1em;
+  }
+  .tutorial-header h1 { font-size: 1.3em; margin: 0; color: #333; }
+  .tutorial-header .header-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+  }
+  .tutorial-header .progress {
+    font-size: 0.8em;
+    color: #888;
+    font-family: ui-monospace, monospace;
+  }
+  .nav-btn.small { padding: 0.3em 0.7em; font-size: 0.82em; min-width: auto; }
+  .tutorial-header .progress .dot {
+    display: inline-block;
+    width: 0.6em; height: 0.6em;
+    border-radius: 50%;
+    background: #ddd;
+    margin: 0 0.15em;
+    vertical-align: middle;
+    transition: background 160ms;
+  }
+  .tutorial-header .progress .dot.current { background: #16a34a; }
+  .tutorial-header .progress .dot.past    { background: #14532d; }
+
+  .page-title { font-size: 1.4em; margin: 0.8em 0 0.3em 0; color: #222; }
+  .page-subtitle { color: #666; margin: 0 0 1.2em 0; font-size: 0.9em; line-height: 1.5; }
+
+  .explainer { max-width: 640px; color: #333; line-height: 1.6; }
+  .explainer p { margin: 0 0 1em 0; }
+  .explainer .lede { font-size: 1.05em; color: #222; }
+  .explainer .handoff {
+    margin-top: 1.5em;
+    padding: 0.7em 0.9em;
+    background: #f4f9f2;
+    border-left: 3px solid #16a34a;
+    font-size: 0.93em;
+    color: #14532d;
+  }
+
+  main#page-content { min-height: 400px; }
+
+  .tutorial-footer {
+    margin-top: 2em;
+    padding-top: 1em;
+    border-top: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .nav-btn {
+    padding: 0.5em 1.2em;
+    font-size: 0.95em;
+    border: 1px solid #bbb;
+    background: #f4f4f4;
+    cursor: pointer;
+    border-radius: 3px;
+    min-width: 6em;
+  }
+  .nav-btn:disabled { cursor: not-allowed; opacity: 0.4; }
+  .nav-btn.next { background: #dcfce7; border-color: #16a34a; color: #14532d; font-weight: 500; }
+  .nav-btn.next:disabled { background: #f4f4f4; color: #888; }
+
+  .nav-hint { font-size: 0.75em; color: #aaa; font-family: ui-monospace, monospace; }
+
+  code { background: #f4f4f4; padding: 0.1em 0.3em; border-radius: 3px; font-family: ui-monospace, monospace; font-size: 0.95em; }
+
+  /* ============ Opcode cards (Draft B, from opcodes.html) ============ */
+  .opcode-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8em;
+    max-width: 560px;
+  }
+  .opcode-card {
+    border: 1px solid #ccc;
+    background: #fff;
+    padding: 0.7em 0.9em;
+  }
+  .opcode-card h3 {
+    font-family: ui-monospace, monospace;
+    font-size: 1em;
+    margin: 0 0 0.2em 0;
+    background: #1f2937;
+    color: #fff;
+    padding: 0.2em 0.5em;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .opcode-card .desc {
+    font-size: 0.85em;
+    color: #555;
+    margin: 0.3em 0 0.6em 0;
+    line-height: 1.4;
+  }
+  .opcode-card .rules {
+    font-family: ui-monospace, monospace;
+    font-size: 0.9em;
+    line-height: 1.6;
+    color: #333;
+  }
+  .opcode-card .rule { display: block; }
+  .opcode-card .arr { color: #888; margin: 0 0.4em; }
+  .opcode-card .tag-accept {
+    color: #14532d; background: #dcfce7;
+    padding: 0 0.35em; border-radius: 2px;
+    font-size: 0.85em; font-weight: bold;
+  }
+  .opcode-card .tag-reject {
+    color: #991b1b; background: #fee2e2;
+    padding: 0 0.35em; border-radius: 2px;
+    font-size: 0.85em; font-weight: bold;
+  }
+
+  /* ============ Computer box (from ui/06-color-pass) ============ */
+  .computer {
+    border: 1px solid #999;
+    background: #fcfcfc;
+    position: relative;
+    padding: 0.7em 0.9em;
+    width: 240px;
+  }
+  .computer.halted-rejected { background: #fdf1f2; border-color: #d97279; }
+  .computer.accepted        { background: #edf7ee; border-color: #2e7d32; }
+  .computer h3 { font-size: 1em; margin: 0 0 0.2em 0; font-family: ui-monospace, monospace; }
+  .input-tag { font-size: 0.82em; color: #666; font-family: ui-monospace, monospace; display: block; }
+
+  .register-bay { display: flex; flex-direction: column; align-items: center; margin: 0.3em 0 0.7em 0; }
+  .register { display: flex; flex-direction: column; align-items: center; gap: 0.2em; }
+  .register-label {
+    font-size: 0.68em;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: #666;
+  }
+  .register-display {
+    font-family: ui-monospace, monospace;
+    font-size: 2.55em;
+    font-weight: bold;
+    line-height: 1;
+    padding: 0.18em 0.35em;
+    min-width: 1.7em;
+    text-align: center;
+    border-radius: 6px;
+    background: #1f2937;
+    color: #fff;
+    border: 2px solid #374151;
+    transition: transform 140ms ease-out, color 140ms ease-out, background 140ms ease-out;
+  }
+  .register-display.pulse {
+    transform: scale(1.12);
+    background: #4f46e5;
+    color: #fff;
+    border-color: #6366f1;
+  }
+
+  .op {
+    padding: 0.35em 0.6em;
+    font-family: ui-monospace, monospace;
+    font-size: 0.9em;
+    border: 1px solid #bbb;
+    background: #f4f4f4;
+    cursor: pointer;
+    text-align: left;
+    width: 8em;
+  }
+  .op:disabled { cursor: not-allowed; }
+  .op.current {
+    background: #dcfce7;
+    border: 2px solid #16a34a;
+    color: #14532d;
+    font-weight: bold;
+    padding: calc(0.35em - 1px) calc(0.6em - 1px);
+  }
+  .op.done { background: #e5e5e5; color: #888; text-decoration: line-through; }
+  .op .num { color: #999; font-size: 0.82em; margin-right: 0.25em; }
+
+  .projectile {
+    position: absolute;
+    font-family: ui-monospace, monospace;
+    font-size: 0.88em;
+    font-weight: bold;
+    padding: 0.25em 0.5em;
+    background: #dcfce7;
+    border: 2px solid #16a34a;
+    color: #14532d;
+    pointer-events: none;
+    z-index: 10;
+    transition: transform 320ms cubic-bezier(0.4, 1.6, 0.6, 1), opacity 220ms ease-out;
+    border-radius: 4px;
+  }
+  .projectile.docked { transition: opacity 260ms ease-out; }
+
+  .tape-viewport {
+    position: relative;
+    height: calc(var(--row-h) * 4 + 0.6em);
+    overflow: hidden;
+    padding-left: 1.4em;
+    margin-bottom: 0.3em;
+  }
+  .tape-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2em;
+    transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .row { display: flex; min-height: var(--row-h); }
+  .head-marker {
+    position: absolute;
+    top: calc(var(--row-h) / 2);
+    transform: translateY(-50%);
+    left: 0;
+    width: 1.2em;
+    font-family: ui-monospace, monospace;
+    font-size: 1em;
+    color: #16a34a;
+    text-align: center;
+    pointer-events: none;
+  }
+  .head-underline {
+    position: absolute;
+    top: calc(var(--row-h) - 2px);
+    left: 1.4em;
+    right: 0;
+    height: 2px;
+    background: #16a34a;
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  .transcript-box {
+    font-family: ui-monospace, monospace;
+    font-size: 0.82em;
+    color: #444;
+    background: #fafafa;
+    border: 1px solid #ddd;
+    padding: 0.3em 0.5em;
+    min-height: calc(var(--row-h) * 2);
+    margin-bottom: 0.7em;
+  }
+  .transcript-line { white-space: pre; padding: 0.05em 0; animation: slide-in 260ms ease-out; }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .transcript-empty { color: #bbb; font-style: italic; }
+
+  .computers-row {
+    display: flex;
+    gap: 1em;
+    flex-wrap: wrap;
+  }
+
+  .reset-row {
+    margin-top: 1em;
+  }
+  button.reset { padding: 0.35em 0.9em; cursor: pointer; font-size: 0.85em; }
+</style>
+</head>
+<body>
+
+<div class="tutorial-header">
+  <h1>Cook-Levin VM &mdash; Tutorial</h1>
+  <div class="header-nav">
+    <span class="progress" id="progress"></span>
+    <button class="nav-btn small" id="prev-btn-top">&larr; Prev</button>
+    <button class="nav-btn next small" id="next-btn-top">Next &rarr;</button>
+  </div>
+</div>
+
+<main id="page-content"></main>
+
+<div class="tutorial-footer">
+  <button class="nav-btn" id="prev-btn">&larr; Prev</button>
+  <span class="nav-hint">&larr; / &rarr; arrow keys to navigate</span>
+  <button class="nav-btn next" id="next-btn">Next &rarr;</button>
+</div>
+
+<script>
+/* ==================== VM semantics ==================== */
+const PROGRAM = ["decr", "halve", "zero", "mod2", "halve", "zero"];
+
+function makeState(input) {
+  return { input, value: input, halted: false, accepted: false, steps: [] };
+}
+function applyOp(s, op) {
+  const before = s.value;
+  switch (op) {
+    case "halve": s.value = Math.floor(s.value / 2); break;
+    case "zero":  if (s.value === 0) { s.halted = true; s.accepted = true; } break;
+    case "decr":  if (s.value === 0) { s.halted = true; } else { s.value--; } break;
+    case "mod2":  s.value = s.value % 2; break;
+  }
+  return { op, before, after: s.value, halted: s.halted, accepted: s.accepted };
+}
+function boxClass(s) {
+  if (s.accepted) return "computer accepted";
+  if (s.halted)   return "computer halted-rejected";
+  return "computer";
+}
+
+/* ==================== Animation helpers ==================== */
+function pulseElement(el) {
+  requestAnimationFrame(() => {
+    el.classList.add("pulse");
+    setTimeout(() => el.classList.remove("pulse"), 220);
+  });
+}
+function makeProjectile(box, btn, text) {
+  const boxRect = box.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const proj = document.createElement("div");
+  proj.className = "projectile";
+  proj.textContent = text;
+  proj.style.left = (btnRect.left - boxRect.left) + "px";
+  proj.style.top  = (btnRect.top - boxRect.top) + "px";
+  box.appendChild(proj);
+  return proj;
+}
+function dockBesideRegister(box, btn, regEl, opText, postArrival) {
+  const boxRect = box.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const reg = regEl.getBoundingClientRect();
+  const proj = makeProjectile(box, btn, opText);
+
+  const targetX = (reg.left - boxRect.left) - proj.offsetWidth - 6;
+  const targetY = (reg.top  - boxRect.top)  + (reg.height / 2) - (proj.offsetHeight / 2);
+  const dx = targetX - (btnRect.left - boxRect.left);
+  const dy = targetY - (btnRect.top  - boxRect.top);
+
+  requestAnimationFrame(() => { proj.style.transform = `translate(${dx}px, ${dy}px)`; });
+
+  setTimeout(() => {
+    proj.classList.add("docked");
+    proj.style.opacity = "0";
+    pulseElement(regEl);
+    postArrival();
+    setTimeout(() => proj.remove(), 260);
+  }, 340);
+}
+
+/* ==================== Computer factory ==================== */
+function createComputer({ input, onOpClick }) {
+  const el = document.createElement("div");
+  el.className = "computer";
+  let state = makeState(input);
+  let step = 0;
+  let regEl, tapeEl;
+
+  function render() {
+    el.innerHTML = "";
+    el.className = boxClass(state);
+
+    const h = document.createElement("h3");
+    h.textContent = "Computer";
+    el.appendChild(h);
+    const itag = document.createElement("span");
+    itag.className = "input-tag";
+    itag.textContent = "input: " + state.input;
+    el.appendChild(itag);
+
+    // register
+    const bay = document.createElement("div");
+    bay.className = "register-bay";
+    const reg = document.createElement("div");
+    reg.className = "register";
+    regEl = document.createElement("div");
+    regEl.className = "register-display";
+    regEl.textContent = state.value;
+    const regLabel = document.createElement("div");
+    regLabel.className = "register-label";
+    regLabel.textContent = "register";
+    reg.appendChild(regEl);
+    reg.appendChild(regLabel);
+    bay.appendChild(reg);
+    el.appendChild(bay);
+
+    // transcript
+    const tBox = document.createElement("div");
+    tBox.className = "transcript-box";
+    if (state.steps.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "transcript-empty";
+      empty.textContent = "(no steps yet)";
+      tBox.appendChild(empty);
+    } else {
+      state.steps.forEach((s, i) => {
+        const line = document.createElement("div");
+        line.className = "transcript-line";
+        if (i !== state.steps.length - 1) line.style.animation = "none";
+        let tag = "";
+        if (s.halted) tag = s.accepted ? "  ACCEPTED" : "  rejected";
+        line.textContent = `${i + 1}. ${s.op.padEnd(6)} ${s.before}\u2192${s.after}${tag}`;
+        tBox.appendChild(line);
+      });
+    }
+    el.appendChild(tBox);
+
+    // tape
+    const viewport = document.createElement("div");
+    viewport.className = "tape-viewport";
+    const mark = document.createElement("div");
+    mark.className = "head-marker";
+    mark.textContent = "\u25B6";
+    viewport.appendChild(mark);
+    const ul = document.createElement("div");
+    ul.className = "head-underline";
+    viewport.appendChild(ul);
+
+    tapeEl = document.createElement("div");
+    tapeEl.className = "tape-content";
+    const done = state.halted;
+    PROGRAM.forEach((op, i) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      const b = document.createElement("button");
+      let cls = "op";
+      if (i < step) cls += " done";
+      else if (i === step && !done) cls += " current";
+      b.className = cls;
+      b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
+      b.onclick = () => onOpClick(i, b);
+      b.disabled = (i !== step) || done;
+      row.appendChild(b);
+      tapeEl.appendChild(row);
+    });
+    viewport.appendChild(tapeEl);
+    if (step > 0) tapeEl.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
+    el.appendChild(viewport);
+  }
+
+  function advance(opIndex, btn) {
+    if (opIndex !== step || state.halted) return;
+    const originBtn = btn || el.querySelector(".op.current");
+    if (!originBtn) return;
+    dockBesideRegister(el, originBtn, regEl, PROGRAM[opIndex], () => {
+      const s = applyOp(state, PROGRAM[opIndex]);
+      state.steps.push(s);
+      step += 1;
+      if (tapeEl) tapeEl.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
+      setTimeout(render, 320);
+    });
+  }
+
+  function reset() {
+    state = makeState(input);
+    step = 0;
+    render();
+  }
+
+  render();
+  return { element: el, advance, reset };
+}
+
+/* ==================== Page renderers ==================== */
+function renderPageTitle(container, title, subtitle) {
+  const t = document.createElement("h2");
+  t.className = "page-title";
+  t.textContent = title;
+  container.appendChild(t);
+  if (subtitle) {
+    const s = document.createElement("p");
+    s.className = "page-subtitle";
+    s.innerHTML = subtitle;
+    container.appendChild(s);
+  }
+}
+
+function renderExplainer(container, title, subtitle, paragraphs, handoff) {
+  renderPageTitle(container, title, subtitle);
+  const wrap = document.createElement("div");
+  wrap.className = "explainer";
+  paragraphs.forEach((html, i) => {
+    const p = document.createElement("p");
+    if (i === 0) p.classList.add("lede");
+    p.innerHTML = html;
+    wrap.appendChild(p);
+  });
+  if (handoff) {
+    const h = document.createElement("div");
+    h.className = "handoff";
+    h.innerHTML = handoff;
+    wrap.appendChild(h);
+  }
+  container.appendChild(wrap);
+}
+
+function renderIntroOpcodes(container) {
+  renderExplainer(container,
+    "Opcodes",
+    "What's in this machine and why we care.",
+    [
+      "This is a teaching VM, not a general-purpose computer. Its entire state is one register called <code>AX</code> holding a value in <code>{0, 1, 2, 3}</code> &mdash; two bits, four possible values. A program is a fixed sequence of six opcodes. That's it.",
+      "An opcode may modify <code>AX</code>, halt the machine and accept, halt the machine and reject, or do nothing at all. Out of the four opcodes, two can halt and two can only mutate. You'll meet them on the next page.",
+      "You run the machine by picking an initial value for <code>AX</code> and letting it execute the program, one opcode at a time. The machine's verdict is binary: accepted or not.",
+      "What makes this machine interesting is the set of initial <code>AX</code> values it accepts &mdash; the program's <strong>language</strong>. Different programs recognize different languages. The whole point of the tutorial is to build up to why that matters (spoiler: it's a toy version of what Cook and Levin proved in 1971)."
+    ],
+    "<strong>Next:</strong> the four opcodes, their transition rules, and the special-case halts."
+  );
+}
+
+function renderIntroSingle(container) {
+  renderExplainer(container,
+    "Single-register operation",
+    "What a single run of the machine looks like.",
+    [
+      "A single run works like this: you pick an initial <code>AX</code>, start at opcode 1, execute it, advance to opcode 2, and so on through all six. If an opcode halts the machine, execution stops and the verdict is settled.",
+      "There are three possible endings. <em>Halted-and-accepted</em>: the machine explicitly says yes. <em>Halted-and-rejected</em>: the machine explicitly says no. <em>Ran-all-six-without-accepting</em>: still no, but via exhaustion rather than explicit rejection. Acceptance requires one of the halting opcodes to fire when <code>AX</code> is 0; everything else defaults to rejection.",
+      "The demo on the next page lets you drive a single run one step at a time. You click the current instruction; the register absorbs the opcode, the transcript records what happened, the tape slides so the next instruction is ready to click."
+    ],
+    "<strong>Next:</strong> the program <code>decr, halve, zero, mod2, halve, zero</code> with initial <code>AX = 3</code>. Your job is to click through it and watch the register."
+  );
+}
+
+function renderIntroParallel(container) {
+  renderExplainer(container,
+    "Parallel operation",
+    "One machine answers one question. Four machines reveal the language.",
+    [
+      "Running the program on <code>AX = 3</code> gives you one bit of information: accept or reject. Useful, but you wanted to know the program's <strong>language</strong> &mdash; which initial values does it accept?",
+      "Since there are only four possible inputs (<code>0, 1, 2, 3</code>), we can just try them all. Four machines, same program, different input each. We run them in lockstep: every click of an instruction advances all four by one step.",
+      "When the dust settles, some machines have halted accepting, some have halted rejecting, and some ran all six steps without accepting. The set of accepting machines, viewed as a subset of <code>{0, 1, 2, 3}</code>, <em>is</em> the program's language.",
+      "A fact worth noticing: over a 4-element input space there are exactly <code>2<sup>4</sup> = 16</code> possible languages (every subset). It turns out this VM can recognize every single one of them with some 6-opcode program. You could prove that by enumeration &mdash; all <code>4<sup>6</sup> = 4096</code> programs, ask each what language it recognizes, confirm all 16 subsets appear."
+    ],
+    "<strong>Next:</strong> four machines in lockstep on the example program. Click any step in any machine; all four advance."
+  );
+}
+
+function renderWelcome(container) {
+  renderPageTitle(container,
+    "Welcome — meet the opcodes",
+    "Your VM has a single 2-bit register called <code>AX</code>. Programs are sequences of four opcodes. Each opcode acts on <code>AX</code>; two of them can halt the machine. These four rules are the complete instruction set."
+  );
+
+  const cards = document.createElement("div");
+  cards.className = "opcode-cards";
+
+  const opcodes = [
+    { name: "halve", desc: "Integer divide AX by 2. Collapses pairs to their quotient.",
+      rules: [["0","0"], ["1","0"], ["2","1"], ["3","1"]] },
+    { name: "zero", desc: "Halt and accept if AX is 0; otherwise no-op and continue.",
+      rules: [["0", "tag-accept:ACCEPT"], ["1","1 (continue)"], ["2","2 (continue)"], ["3","3 (continue)"]] },
+    { name: "decr", desc: "Subtract 1 from AX. Halts rejecting if AX is already 0.",
+      rules: [["0", "tag-reject:REJECT"], ["1","0"], ["2","1"], ["3","2"]] },
+    { name: "mod2", desc: "Replace AX with its parity — 0 for even, 1 for odd.",
+      rules: [["0","0"], ["1","1"], ["2","0"], ["3","1"]] },
+  ];
+
+  opcodes.forEach(op => {
+    const card = document.createElement("div");
+    card.className = "opcode-card";
+    const h = document.createElement("h3");
+    h.textContent = op.name;
+    card.appendChild(h);
+    const d = document.createElement("p");
+    d.className = "desc";
+    d.textContent = op.desc;
+    card.appendChild(d);
+    const rules = document.createElement("div");
+    rules.className = "rules";
+    op.rules.forEach(([from, to]) => {
+      const r = document.createElement("span");
+      r.className = "rule";
+      r.innerHTML = `${from} <span class="arr">&rarr;</span> ` + formatRuleTarget(to);
+      rules.appendChild(r);
+    });
+    card.appendChild(rules);
+    cards.appendChild(card);
+  });
+  container.appendChild(cards);
+}
+
+function formatRuleTarget(t) {
+  if (t.startsWith("tag-accept:")) return `<span class="tag-accept">${t.slice(11)}</span>`;
+  if (t.startsWith("tag-reject:")) return `<span class="tag-reject">${t.slice(11)}</span>`;
+  return t;
+}
+
+function renderSingle(container) {
+  renderPageTitle(container,
+    "How the VM works",
+    `This program is <code>${PROGRAM.join(", ")}</code>, starting with input <code>3</code>. Click the green instruction to advance one step. Watch the register absorb the opcode, the transcript accumulate the history, and the tape slide.`
+  );
+
+  let c;
+  c = createComputer({
+    input: 3,
+    onOpClick: (i, btn) => c.advance(i, btn),
+  });
+  container.appendChild(c.element);
+
+  const row = document.createElement("div");
+  row.className = "reset-row";
+  const btn = document.createElement("button");
+  btn.className = "reset";
+  btn.textContent = "Reset";
+  btn.onclick = () => c.reset();
+  row.appendChild(btn);
+  container.appendChild(row);
+}
+
+function renderAllFour(container) {
+  renderPageTitle(container,
+    "All four inputs at once",
+    "The same program, run in parallel across the four possible inputs. Click any highlighted instruction to advance <em>all four</em> machines one step. What you see emerging is the <strong>language</strong> the program recognizes: the inputs that end up ACCEPTED."
+  );
+
+  const computers = [];
+  const row = document.createElement("div");
+  row.className = "computers-row";
+  [0, 1, 2, 3].forEach(input => {
+    const c = createComputer({
+      input,
+      onOpClick: (i, btn) => computers.forEach(cc => cc.advance(i, cc === c ? btn : null)),
+    });
+    computers.push(c);
+    row.appendChild(c.element);
+  });
+  container.appendChild(row);
+
+  const resetRow = document.createElement("div");
+  resetRow.className = "reset-row";
+  const btn = document.createElement("button");
+  btn.className = "reset";
+  btn.textContent = "Reset all";
+  btn.onclick = () => computers.forEach(c => c.reset());
+  resetRow.appendChild(btn);
+  container.appendChild(resetRow);
+}
+
+/* ==================== Chrome ==================== */
+const PAGES = [
+  { id: "intro-opcodes",  render: renderIntroOpcodes  },
+  { id: "welcome",        render: renderWelcome       },
+  { id: "intro-single",   render: renderIntroSingle   },
+  { id: "single",         render: renderSingle        },
+  { id: "intro-parallel", render: renderIntroParallel },
+  { id: "all",            render: renderAllFour       },
+];
+let currentPage = 0;
+
+function renderCurrent() {
+  const main = document.getElementById("page-content");
+  main.innerHTML = "";
+  PAGES[currentPage].render(main);
+
+  const prog = document.getElementById("progress");
+  prog.innerHTML = "";
+  PAGES.forEach((_, i) => {
+    const d = document.createElement("span");
+    let cls = "dot";
+    if (i < currentPage) cls += " past";
+    else if (i === currentPage) cls += " current";
+    d.className = cls;
+    prog.appendChild(d);
+  });
+  const lbl = document.createElement("span");
+  lbl.textContent = ` ${currentPage + 1} / ${PAGES.length}`;
+  prog.appendChild(lbl);
+
+  const atStart = currentPage === 0;
+  const atEnd   = currentPage === PAGES.length - 1;
+  document.getElementById("prev-btn").disabled = atStart;
+  document.getElementById("next-btn").disabled = atEnd;
+  document.getElementById("prev-btn-top").disabled = atStart;
+  document.getElementById("next-btn-top").disabled = atEnd;
+}
+
+function goPrev() { if (currentPage > 0) { currentPage--; renderCurrent(); } }
+function goNext() { if (currentPage < PAGES.length - 1) { currentPage++; renderCurrent(); } }
+
+document.getElementById("prev-btn").onclick = goPrev;
+document.getElementById("next-btn").onclick = goNext;
+document.getElementById("prev-btn-top").onclick = goPrev;
+document.getElementById("next-btn-top").onclick = goNext;
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft")  goPrev();
+  if (e.key === "ArrowRight") goNext();
+});
+
+renderCurrent();
+</script>
+
+</body>
+</html>
