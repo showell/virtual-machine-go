@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator — three effects</title>
+<title>VM Simulator — three motion variants</title>
 <style>
   body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1500px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
@@ -22,17 +22,17 @@
     border: 1px solid #999;
     padding: 1em 1.1em;
     background: #fcfcfc;
-    position: relative; /* for projectiles */
+    position: relative;
   }
   .computer.halted-rejected { background: #fdf1f2; border-color: #d97279; }
   .computer.accepted        { background: #edf7ee; border-color: #2e7d32; }
-
   .computer h3 { font-size: 1em; margin: 0 0 0.2em 0; font-family: ui-monospace, monospace; }
   .input-tag { font-size: 0.85em; color: #666; font-family: ui-monospace, monospace; margin-bottom: 0.8em; display: block; }
 
   .register-bay {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
     margin: 0.4em 0 1em 0;
     position: relative;
   }
@@ -57,6 +57,7 @@
     border-radius: 6px;
     box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
     transition: transform 120ms ease-out, color 120ms ease-out, background 120ms ease-out;
+    position: relative;
   }
   .register-display.pulse {
     transform: scale(1.12);
@@ -64,49 +65,65 @@
     background: #ca8a04;
   }
 
-  /* Pane A — flying op label */
+  /* Projectile (flying op label) */
   .projectile {
     position: absolute;
     font-family: ui-monospace, monospace;
-    font-size: 1em;
+    font-size: 0.95em;
     font-weight: bold;
-    padding: 0.3em 0.6em;
+    padding: 0.3em 0.55em;
     background: #fff3bf;
     border: 2px solid #ff8c00;
     color: #a66200;
     pointer-events: none;
     z-index: 10;
-    transition: transform 320ms cubic-bezier(0.4, 1.6, 0.6, 1), opacity 320ms ease-out;
+    transition: transform 320ms cubic-bezier(0.4, 1.6, 0.6, 1), opacity 220ms ease-out;
     border-radius: 4px;
   }
-
-  /* Pane B — register performs op */
-  .register-display.performing {
-    background: #ca8a04;
-    color: #fff;
-    font-size: 1.8em;
-    letter-spacing: 0.05em;
+  .projectile.docked {
+    /* stays at the target for a moment */
+    transition: opacity 260ms ease-out;
   }
 
-  /* Pane C — signal beam */
-  .beam-svg {
+  /* Splash ring for Pane B */
+  .splash-ring {
     position: absolute;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
     pointer-events: none;
-    z-index: 5;
+    border-radius: 50%;
+    border: 3px solid #ff8c00;
+    opacity: 0.9;
+    z-index: 8;
+    animation: splash-expand 500ms ease-out forwards;
   }
-  .beam {
-    stroke: #ff8c00;
-    stroke-width: 3;
-    fill: none;
-    stroke-linecap: round;
-    stroke-dasharray: 6 8;
-    animation: beam-flash 400ms ease-out forwards;
+  @keyframes splash-expand {
+    0%   { transform: scale(0.3); opacity: 0.9; }
+    100% { transform: scale(2.4); opacity: 0; }
   }
-  @keyframes beam-flash {
-    0%   { stroke-dashoffset: 0;   opacity: 1; }
-    100% { stroke-dashoffset: -48; opacity: 0; }
+
+  /* Port for Pane C */
+  .port {
+    margin-bottom: 0.3em;
+    width: 4.5em;
+    height: 1.5em;
+    border: 2px dashed #888;
+    border-radius: 4px 4px 0 0;
+    border-bottom: none;
+    background: #fafafa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, monospace;
+    font-size: 0.72em;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    position: relative;
+    transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  }
+  .port.flash {
+    background: #fff3bf;
+    border-color: #ff8c00;
+    color: #a66200;
   }
 
   .section-label {
@@ -160,9 +177,9 @@
 </head>
 <body>
 
-<h1>VM Simulator &mdash; three effects</h1>
+<h1>VM Simulator &mdash; three motion variants</h1>
 <p class="subtitle">
-  Same computer, three different ways of showing the op <em>acting on</em> the register. Click around in each; tell me what you notice.
+  Same computer, three ways of showing the instruction <em>travel to</em> the register without overlapping it. Click around in each.
 </p>
 
 <div class="panes">
@@ -208,16 +225,24 @@ function boxClass(c) {
   return "computer";
 }
 
-function buildBaseBox(c, step, paneId, onClick, extraSetup) {
+function buildBaseBox(c, step, paneId, onClick, withPort) {
   const box = document.createElement("div");
   box.className = boxClass(c);
-
   box.innerHTML =
     `<h3>Computer</h3>` +
     `<span class="input-tag">input: ${c.input}</span>`;
 
   const bay = document.createElement("div");
   bay.className = "register-bay";
+
+  if (withPort) {
+    const port = document.createElement("div");
+    port.className = "port";
+    port.id = paneId + "-port";
+    port.textContent = "in";
+    bay.appendChild(port);
+  }
+
   const reg = document.createElement("div");
   reg.className = "register";
   const regLabel = document.createElement("div");
@@ -227,8 +252,8 @@ function buildBaseBox(c, step, paneId, onClick, extraSetup) {
   regDisp.className = "register-display";
   regDisp.id = paneId + "-reg";
   regDisp.textContent = c.value;
-  reg.appendChild(regLabel);
   reg.appendChild(regDisp);
+  reg.appendChild(regLabel);
   bay.appendChild(reg);
   box.appendChild(bay);
 
@@ -243,14 +268,13 @@ function buildBaseBox(c, step, paneId, onClick, extraSetup) {
   PROGRAM.forEach((op, i) => {
     const row = document.createElement("div");
     row.className = "row";
-
     const b = document.createElement("button");
     let cls = "op";
     if (i < step) cls += " done";
     else if (i === step && !done) cls += " current";
     b.className = cls;
     b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
-    b.onclick = (e) => onClick(i, b);
+    b.onclick = () => onClick(i, b);
     b.disabled = (i !== step) || done;
     row.appendChild(b);
 
@@ -269,144 +293,160 @@ function buildBaseBox(c, step, paneId, onClick, extraSetup) {
     grid.appendChild(row);
   });
   box.appendChild(grid);
-
-  if (extraSetup) extraSetup(box);
   return box;
 }
 
-// ===== Pane A — flying op label =====
+function pulseRegister(paneId) {
+  const d = document.getElementById(paneId + "-reg");
+  requestAnimationFrame(() => {
+    d.classList.add("pulse");
+    setTimeout(() => d.classList.remove("pulse"), 180);
+  });
+}
+
+function makeProjectile(box, btn, text) {
+  const boxRect = box.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const proj = document.createElement("div");
+  proj.className = "projectile";
+  proj.textContent = text;
+  proj.style.left = (btnRect.left - boxRect.left) + "px";
+  proj.style.top  = (btnRect.top - boxRect.top) + "px";
+  box.appendChild(proj);
+  return proj;
+}
+
+// ===== Pane A — dock beside register =====
 let stateA, stepA;
 function resetA() { stateA = makeComputer(); stepA = 0; renderA(); }
 function renderA(pulse) {
   const root = document.getElementById("pane-A");
   root.innerHTML = "";
-  const box = buildBaseBox(stateA, stepA, "A", executeA);
+  const box = buildBaseBox(stateA, stepA, "A", executeA, false);
   root.appendChild(box);
-  if (pulse) {
-    const d = document.getElementById("A-reg");
-    requestAnimationFrame(() => {
-      d.classList.add("pulse");
-      setTimeout(() => d.classList.remove("pulse"), 180);
-    });
-  }
+  if (pulse) pulseRegister("A");
 }
 function executeA(i, btn) {
   if (i !== stepA || stateA.halted) return;
-  // Fly a label from button to register, THEN apply op + render.
   const box = btn.closest(".computer");
   const boxRect = box.getBoundingClientRect();
   const btnRect = btn.getBoundingClientRect();
-  const reg = document.getElementById("A-reg");
-  const regRect = reg.getBoundingClientRect();
+  const reg = document.getElementById("A-reg").getBoundingClientRect();
+  const proj = makeProjectile(box, btn, PROGRAM[i]);
 
-  const proj = document.createElement("div");
-  proj.className = "projectile";
-  proj.textContent = PROGRAM[i];
-  proj.style.left = (btnRect.left - boxRect.left) + "px";
-  proj.style.top  = (btnRect.top - boxRect.top) + "px";
-  box.appendChild(proj);
-
-  const dx = (regRect.left + regRect.width / 2) - (btnRect.left + proj.offsetWidth / 2);
-  const dy = (regRect.top + regRect.height / 2) - (btnRect.top + proj.offsetHeight / 2);
+  // land beside the register (to its left)
+  const targetX = (reg.left - boxRect.left) - proj.offsetWidth - 10;
+  const targetY = (reg.top  - boxRect.top)  + (reg.height / 2) - (proj.offsetHeight / 2);
+  const dx = targetX - (btnRect.left - boxRect.left);
+  const dy = targetY - (btnRect.top  - boxRect.top);
 
   requestAnimationFrame(() => {
-    proj.style.transform = `translate(${dx}px, ${dy}px) scale(0.4)`;
-    proj.style.opacity = "0";
+    proj.style.transform = `translate(${dx}px, ${dy}px)`;
   });
 
   setTimeout(() => {
-    proj.remove();
+    proj.classList.add("docked");
+    proj.style.opacity = "0";
+    pulseRegister("A");
     const s = applyOp(stateA, PROGRAM[i]);
     stateA.steps.push(s);
     stepA = i + 1;
-    renderA(true);
-  }, 320);
+    setTimeout(() => { proj.remove(); renderA(false); }, 260);
+  }, 340);
 }
 
-// ===== Pane B — register performs op =====
+// ===== Pane B — impact + splash ring =====
 let stateB, stepB;
 function resetB() { stateB = makeComputer(); stepB = 0; renderB(); }
 function renderB(pulse) {
   const root = document.getElementById("pane-B");
   root.innerHTML = "";
-  const box = buildBaseBox(stateB, stepB, "B", executeB);
+  const box = buildBaseBox(stateB, stepB, "B", executeB, false);
   root.appendChild(box);
-  if (pulse) {
-    const d = document.getElementById("B-reg");
-    requestAnimationFrame(() => {
-      d.classList.add("pulse");
-      setTimeout(() => d.classList.remove("pulse"), 180);
-    });
-  }
+  if (pulse) pulseRegister("B");
 }
 function executeB(i, btn) {
   if (i !== stepB || stateB.halted) return;
-  const reg = document.getElementById("B-reg");
-  const finalValueAndState = () => {
+  const box = btn.closest(".computer");
+  const boxRect = box.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const reg = document.getElementById("B-reg").getBoundingClientRect();
+  const proj = makeProjectile(box, btn, PROGRAM[i]);
+
+  // land on top edge of register (center horizontally, just above top)
+  const targetX = (reg.left - boxRect.left) + (reg.width / 2) - (proj.offsetWidth / 2);
+  const targetY = (reg.top  - boxRect.top)  - proj.offsetHeight - 6;
+  const dx = targetX - (btnRect.left - boxRect.left);
+  const dy = targetY - (btnRect.top  - boxRect.top);
+
+  requestAnimationFrame(() => {
+    proj.style.transform = `translate(${dx}px, ${dy}px)`;
+  });
+
+  setTimeout(() => {
+    // splash ring emanating from register center
+    const ring = document.createElement("div");
+    ring.className = "splash-ring";
+    const size = Math.max(reg.width, reg.height) + 20;
+    ring.style.width  = size + "px";
+    ring.style.height = size + "px";
+    ring.style.left = ((reg.left - boxRect.left) + reg.width / 2 - size / 2) + "px";
+    ring.style.top  = ((reg.top  - boxRect.top)  + reg.height / 2 - size / 2) + "px";
+    box.appendChild(ring);
+    setTimeout(() => ring.remove(), 520);
+
+    proj.style.opacity = "0";
+    pulseRegister("B");
     const s = applyOp(stateB, PROGRAM[i]);
     stateB.steps.push(s);
     stepB = i + 1;
-    renderB(true);
-  };
-  // Briefly show op name on the register, then resolve.
-  reg.classList.add("performing");
-  reg.textContent = PROGRAM[i].toUpperCase();
-  setTimeout(() => {
-    reg.classList.remove("performing");
-    finalValueAndState();
-  }, 350);
+    setTimeout(() => { proj.remove(); renderB(false); }, 260);
+  }, 340);
 }
 
-// ===== Pane C — signal beam =====
+// ===== Pane C — port entry =====
 let stateC, stepC;
 function resetC() { stateC = makeComputer(); stepC = 0; renderC(); }
 function renderC(pulse) {
   const root = document.getElementById("pane-C");
   root.innerHTML = "";
-  const box = buildBaseBox(stateC, stepC, "C", executeC, (b) => {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "beam-svg");
-    svg.id = "C-svg";
-    b.appendChild(svg);
-  });
+  const box = buildBaseBox(stateC, stepC, "C", executeC, true);
   root.appendChild(box);
-  if (pulse) {
-    const d = document.getElementById("C-reg");
-    requestAnimationFrame(() => {
-      d.classList.add("pulse");
-      setTimeout(() => d.classList.remove("pulse"), 180);
-    });
-  }
+  if (pulse) pulseRegister("C");
 }
 function executeC(i, btn) {
   if (i !== stepC || stateC.halted) return;
   const box = btn.closest(".computer");
-  const svg = document.getElementById("C-svg");
   const boxRect = box.getBoundingClientRect();
   const btnRect = btn.getBoundingClientRect();
-  const reg = document.getElementById("C-reg");
-  const regRect = reg.getBoundingClientRect();
+  const port = document.getElementById("C-port");
+  const portRect = port.getBoundingClientRect();
+  const proj = makeProjectile(box, btn, PROGRAM[i]);
 
-  const x1 = (btnRect.right - boxRect.left);
-  const y1 = (btnRect.top + btnRect.height / 2 - boxRect.top);
-  const x2 = (regRect.left + regRect.width / 2 - boxRect.left);
-  const y2 = (regRect.bottom - boxRect.top);
-  const mx = (x1 + x2) / 2;
-  const my = Math.min(y1, y2) - 30;
+  // land at port (center horizontally and vertically of the port)
+  const targetX = (portRect.left - boxRect.left) + (portRect.width / 2) - (proj.offsetWidth / 2);
+  const targetY = (portRect.top  - boxRect.top)  + (portRect.height / 2) - (proj.offsetHeight / 2);
+  const dx = targetX - (btnRect.left - boxRect.left);
+  const dy = targetY - (btnRect.top  - boxRect.top);
 
-  svg.setAttribute("viewBox", `0 0 ${boxRect.width} ${boxRect.height}`);
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`);
-  path.setAttribute("class", "beam");
-  svg.appendChild(path);
-  setTimeout(() => path.remove(), 500);
+  requestAnimationFrame(() => {
+    proj.style.transform = `translate(${dx}px, ${dy}px) scale(0.7)`;
+  });
 
   setTimeout(() => {
-    const s = applyOp(stateC, PROGRAM[i]);
-    stateC.steps.push(s);
-    stepC = i + 1;
-    renderC(true);
-  }, 200);
+    // Port flashes; projectile shrinks/disappears into it.
+    port.classList.add("flash");
+    proj.style.transform = `translate(${dx}px, ${dy}px) scale(0)`;
+    proj.style.opacity = "0";
+    setTimeout(() => {
+      port.classList.remove("flash");
+      pulseRegister("C");
+      const s = applyOp(stateC, PROGRAM[i]);
+      stateC.steps.push(s);
+      stepC = i + 1;
+      setTimeout(() => { proj.remove(); renderC(false); }, 140);
+    }, 200);
+  }, 340);
 }
 
 resetA();
