@@ -2,11 +2,9 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator — Turing tape variants</title>
+<title>VM Simulator — preserving transcript with consumed tape</title>
 <style>
-  :root {
-    --row-h: 2.15em;
-  }
+  :root { --row-h: 2.15em; }
   body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1500px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
   .subtitle { color: #666; margin: 0 0 2em 0; }
@@ -61,7 +59,6 @@
     background: #ca8a04;
   }
 
-  /* Projectile (flying op label) — shared by all panes */
   .projectile {
     position: absolute;
     font-family: ui-monospace, monospace;
@@ -84,14 +81,14 @@
     letter-spacing: 0.05em;
     color: #666;
     margin: 0.7em 0 0.3em 0;
-    display: flex;
-    gap: 0.6em;
   }
-  .section-label .a { min-width: 7em; padding-left: 2px; }
 
-  /* Tape viewport & content */
+  /* Tape viewport — clipped C-style */
   .tape-viewport {
     position: relative;
+    height: calc(var(--row-h) * 4 + 0.6em);
+    overflow: hidden;
+    padding-left: 1.6em;
   }
   .tape-content {
     display: flex;
@@ -99,23 +96,12 @@
     gap: 0.25em;
     transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
   }
-  .row { display: flex; gap: 0.6em; align-items: stretch; min-height: var(--row-h); }
-
-  /* Pane B: tall viewport, head in the middle, no clipping */
-  .tape-viewport.variant-B {
-    min-height: calc(var(--row-h) * 6 + 4em);
-    padding-top: calc(var(--row-h) * 2 + 0.5em);
-  }
-  /* Pane C: short viewport, head at top, clips upward */
-  .tape-viewport.variant-C {
-    height: calc(var(--row-h) * 4 + 0.6em);
-    overflow: hidden;
-  }
-
-  /* Head marker — fixed position within viewport */
+  .row { display: flex; min-height: var(--row-h); }
   .head-marker {
     position: absolute;
-    left: -1.6em;
+    top: calc(var(--row-h) / 2);
+    transform: translateY(-50%);
+    left: 0;
     width: 1.4em;
     font-family: ui-monospace, monospace;
     font-size: 1.1em;
@@ -125,20 +111,16 @@
   }
   .head-underline {
     position: absolute;
-    left: 0;
+    top: calc(var(--row-h) - 2px);
+    left: 1.6em;
     right: 0;
     height: 2px;
     background: #ff8c00;
     opacity: 0.25;
     pointer-events: none;
   }
-  .tape-viewport.variant-B .head-marker  { top: calc(var(--row-h) * 2 + 0.5em + var(--row-h) / 2); transform: translateY(-50%); }
-  .tape-viewport.variant-B .head-underline { top: calc(var(--row-h) * 2 + 0.5em + var(--row-h) - 2px); }
-  .tape-viewport.variant-C .head-marker  { top: calc(var(--row-h) / 2); transform: translateY(-50%); }
-  .tape-viewport.variant-C .head-underline { top: calc(var(--row-h) - 2px); }
 
   .op {
-    flex: 0 0 auto;
     padding: 0.4em 0.7em;
     font-family: ui-monospace, monospace;
     font-size: 0.9em;
@@ -146,27 +128,47 @@
     background: #f4f4f4;
     cursor: pointer;
     text-align: left;
-    min-width: 7em;
-    position: relative;
+    width: 100%;
   }
   .op:disabled { cursor: not-allowed; }
   .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.4em - 1px) calc(0.7em - 1px); }
   .op.done    { background: #e5e5e5; color: #888; text-decoration: line-through; }
   .op .num    { color: #999; font-size: 0.85em; margin-right: 0.3em; }
 
-  .slot {
-    flex: 1 1 auto;
+  /* Transcript styles */
+  .transcript-box {
     font-family: ui-monospace, monospace;
     font-size: 0.85em;
     color: #444;
     background: #fafafa;
     border: 1px solid #ddd;
-    padding: 0.35em 0.55em;
-    min-height: 1em;
-    display: flex;
-    align-items: center;
+    padding: 0.4em 0.6em;
+    min-height: calc(var(--row-h) * 3);
   }
-  .slot.pending { color: #bbb; background: #fff; border-style: dashed; }
+  .transcript-line {
+    padding: 0.1em 0;
+    white-space: pre;
+    animation: slide-in 260ms ease-out;
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .transcript-empty { color: #bbb; font-style: italic; }
+
+  /* Pane B — two-column side-by-side */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 0.8em;
+  }
+  .two-col .col-head {
+    font-size: 0.7em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #666;
+    margin-bottom: 0.3em;
+  }
 
   .controls { margin-top: 1em; }
   button.reset { padding: 0.4em 1em; cursor: pointer; font-size: 0.9em; }
@@ -174,24 +176,24 @@
 </head>
 <body>
 
-<h1>VM Simulator &mdash; Turing tape variants</h1>
+<h1>VM Simulator &mdash; preserving the transcript</h1>
 <p class="subtitle">
-  All three panes use dock-beside motion. They differ in whether the program is a static list (A), a tape that slides past a fixed head with history visible (B), or a tape consumed into a clipped viewport (C).
+  All three panes keep the clipped tape-consume behavior and the dock-beside motion. They differ in where the transcript lives, so the history isn't lost.
 </p>
 
 <div class="panes">
   <div class="pane">
-    <h2>Pane A &mdash; tape stationary (control)</h2>
+    <h2>Pane A &mdash; transcript below tape</h2>
     <div id="pane-A"></div>
     <div class="controls"><button class="reset" onclick="resetA()">Reset</button></div>
   </div>
   <div class="pane">
-    <h2>Pane B &mdash; tape slides, history visible</h2>
+    <h2>Pane B &mdash; tape + transcript side-by-side</h2>
     <div id="pane-B"></div>
     <div class="controls"><button class="reset" onclick="resetB()">Reset</button></div>
   </div>
   <div class="pane">
-    <h2>Pane C &mdash; tape slides, history consumed</h2>
+    <h2>Pane C &mdash; transcript between register &amp; tape</h2>
     <div id="pane-C"></div>
     <div class="controls"><button class="reset" onclick="resetC()">Reset</button></div>
   </div>
@@ -204,7 +206,6 @@ const INITIAL_VALUE = 3;
 function makeComputer() {
   return { input: INITIAL_VALUE, value: INITIAL_VALUE, halted: false, accepted: false, steps: [] };
 }
-
 function applyOp(c, op) {
   const before = c.value;
   switch (op) {
@@ -215,21 +216,13 @@ function applyOp(c, op) {
   }
   return { op, before, after: c.value, halted: c.halted, accepted: c.accepted };
 }
-
 function boxClass(c) {
   if (c.accepted) return "computer accepted";
   if (c.halted)   return "computer halted-rejected";
   return "computer";
 }
 
-/* variant: 'A' | 'B' | 'C' */
-function buildBaseBox(c, step, paneId, variant, onClick) {
-  const box = document.createElement("div");
-  box.className = boxClass(c);
-  box.innerHTML =
-    `<h3>Computer</h3>` +
-    `<span class="input-tag">input: ${c.input}</span>`;
-
+function registerNode(c, paneId) {
   const bay = document.createElement("div");
   bay.className = "register-bay";
   const reg = document.createElement("div");
@@ -244,27 +237,19 @@ function buildBaseBox(c, step, paneId, variant, onClick) {
   reg.appendChild(regDisp);
   reg.appendChild(regLabel);
   bay.appendChild(reg);
-  box.appendChild(bay);
+  return bay;
+}
 
-  const header = document.createElement("div");
-  header.className = "section-label";
-  header.innerHTML = `<span class="a">Program</span><span>Transcript</span>`;
-  box.appendChild(header);
-
-  // Viewport
+function buildTape(c, step, paneId, onClick) {
   const viewport = document.createElement("div");
-  viewport.className = "tape-viewport" + (variant === "A" ? "" : " variant-" + variant);
-
-  // Head marker (only for B & C)
-  if (variant !== "A") {
-    const mark = document.createElement("div");
-    mark.className = "head-marker";
-    mark.textContent = "\u25B6"; // ▶
-    viewport.appendChild(mark);
-    const ul = document.createElement("div");
-    ul.className = "head-underline";
-    viewport.appendChild(ul);
-  }
+  viewport.className = "tape-viewport";
+  const mark = document.createElement("div");
+  mark.className = "head-marker";
+  mark.textContent = "\u25B6";
+  viewport.appendChild(mark);
+  const ul = document.createElement("div");
+  ul.className = "head-underline";
+  viewport.appendChild(ul);
 
   const tape = document.createElement("div");
   tape.className = "tape-content";
@@ -283,31 +268,35 @@ function buildBaseBox(c, step, paneId, variant, onClick) {
     b.onclick = () => onClick(i, b);
     b.disabled = (i !== step) || done;
     row.appendChild(b);
-
-    const slot = document.createElement("div");
-    if (i < step) {
-      const s = c.steps[i];
-      let tag = "";
-      if (s.halted) tag = s.accepted ? "  ACCEPTED" : "  rejected";
-      slot.className = "slot";
-      slot.textContent = `${s.before}\u2192${s.after}${tag}`;
-    } else {
-      slot.className = "slot pending";
-      slot.textContent = "—";
-    }
-    row.appendChild(slot);
     tape.appendChild(row);
   });
 
   viewport.appendChild(tape);
-  box.appendChild(viewport);
+  if (step > 0) tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
+  return viewport;
+}
 
-  // Apply slide offset for B & C based on step.
-  if (variant !== "A" && step > 0) {
-    // No transition on initial render; direct jump via inline style.
-    tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
+function transcriptBox(c, paneId) {
+  const box = document.createElement("div");
+  box.className = "transcript-box";
+  box.id = paneId + "-transcript";
+  if (c.steps.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "transcript-empty";
+    empty.textContent = "(no steps yet)";
+    box.appendChild(empty);
+  } else {
+    c.steps.forEach((s, i) => {
+      const line = document.createElement("div");
+      line.className = "transcript-line";
+      if (i === c.steps.length - 1) line.style.animationPlayState = "running";
+      else line.style.animation = "none";
+      let tag = "";
+      if (s.halted) tag = s.accepted ? "  ACCEPTED" : "  rejected";
+      line.textContent = `${i + 1}. ${s.op.padEnd(6)} ${s.before}\u2192${s.after}${tag}`;
+      box.appendChild(line);
+    });
   }
-
   return box;
 }
 
@@ -318,7 +307,6 @@ function pulseRegister(paneId) {
     setTimeout(() => d.classList.remove("pulse"), 180);
   });
 }
-
 function makeProjectile(box, btn, text) {
   const boxRect = box.getBoundingClientRect();
   const btnRect = btn.getBoundingClientRect();
@@ -330,47 +318,58 @@ function makeProjectile(box, btn, text) {
   box.appendChild(proj);
   return proj;
 }
-
-/* shared: animate projectile to dock beside register, pulse,
-   then (for B/C) slide tape. `postArrival` runs at arrival. */
 function dockBesideRegister(paneId, btn, opText, postArrival) {
   const box = btn.closest(".computer");
   const boxRect = box.getBoundingClientRect();
   const btnRect = btn.getBoundingClientRect();
   const reg = document.getElementById(paneId + "-reg").getBoundingClientRect();
   const proj = makeProjectile(box, btn, opText);
-
   const targetX = (reg.left - boxRect.left) - proj.offsetWidth - 10;
   const targetY = (reg.top  - boxRect.top)  + (reg.height / 2) - (proj.offsetHeight / 2);
   const dx = targetX - (btnRect.left - boxRect.left);
   const dy = targetY - (btnRect.top  - boxRect.top);
-
   requestAnimationFrame(() => {
     proj.style.transform = `translate(${dx}px, ${dy}px)`;
   });
-
   setTimeout(() => {
     proj.classList.add("docked");
     proj.style.opacity = "0";
     pulseRegister(paneId);
     postArrival();
-    setTimeout(() => { proj.remove(); }, 260);
+    setTimeout(() => proj.remove(), 260);
   }, 340);
 }
-
 function slideTape(paneId, step) {
   const tape = document.getElementById(paneId + "-tape");
   if (!tape) return;
   tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
 }
 
-// ===== Pane A — static =====
+function header(c) {
+  return `<h3>Computer</h3><span class="input-tag">input: ${c.input}</span>`;
+}
+function sectionLabel(text) {
+  const d = document.createElement("div");
+  d.className = "section-label";
+  d.textContent = text;
+  return d;
+}
+
+// ===== Pane A — transcript below tape =====
 let stateA, stepA;
 function resetA() { stateA = makeComputer(); stepA = 0; renderA(); }
 function renderA() {
   const root = document.getElementById("pane-A");
   root.innerHTML = "";
-  root.appendChild(buildBaseBox(stateA, stepA, "A", "A", executeA));
+  const box = document.createElement("div");
+  box.className = boxClass(stateA);
+  box.innerHTML = header(stateA);
+  box.appendChild(registerNode(stateA, "A"));
+  box.appendChild(sectionLabel("Program"));
+  box.appendChild(buildTape(stateA, stepA, "A", executeA));
+  box.appendChild(sectionLabel("Transcript"));
+  box.appendChild(transcriptBox(stateA, "A"));
+  root.appendChild(box);
 }
 function executeA(i, btn) {
   if (i !== stepA || stateA.halted) return;
@@ -378,17 +377,43 @@ function executeA(i, btn) {
     const s = applyOp(stateA, PROGRAM[i]);
     stateA.steps.push(s);
     stepA = i + 1;
-    setTimeout(() => renderA(), 220);
+    slideTape("A", stepA);
+    setTimeout(() => renderA(), 320);
   });
 }
 
-// ===== Pane B — tape slides, history visible =====
+// ===== Pane B — tape + transcript side-by-side =====
 let stateB, stepB;
 function resetB() { stateB = makeComputer(); stepB = 0; renderB(); }
 function renderB() {
   const root = document.getElementById("pane-B");
   root.innerHTML = "";
-  root.appendChild(buildBaseBox(stateB, stepB, "B", "B", executeB));
+  const box = document.createElement("div");
+  box.className = boxClass(stateB);
+  box.innerHTML = header(stateB);
+  box.appendChild(registerNode(stateB, "B"));
+
+  const twoCol = document.createElement("div");
+  twoCol.className = "two-col";
+
+  const left = document.createElement("div");
+  const lh = document.createElement("div");
+  lh.className = "col-head";
+  lh.textContent = "Program";
+  left.appendChild(lh);
+  left.appendChild(buildTape(stateB, stepB, "B", executeB));
+
+  const right = document.createElement("div");
+  const rh = document.createElement("div");
+  rh.className = "col-head";
+  rh.textContent = "Transcript";
+  right.appendChild(rh);
+  right.appendChild(transcriptBox(stateB, "B"));
+
+  twoCol.appendChild(left);
+  twoCol.appendChild(right);
+  box.appendChild(twoCol);
+  root.appendChild(box);
 }
 function executeB(i, btn) {
   if (i !== stepB || stateB.halted) return;
@@ -396,19 +421,26 @@ function executeB(i, btn) {
     const s = applyOp(stateB, PROGRAM[i]);
     stateB.steps.push(s);
     stepB = i + 1;
-    // Slide the tape before re-render (keeps the slide smooth).
     slideTape("B", stepB);
     setTimeout(() => renderB(), 320);
   });
 }
 
-// ===== Pane C — tape slides, history consumed =====
+// ===== Pane C — transcript between register and tape =====
 let stateC, stepC;
 function resetC() { stateC = makeComputer(); stepC = 0; renderC(); }
 function renderC() {
   const root = document.getElementById("pane-C");
   root.innerHTML = "";
-  root.appendChild(buildBaseBox(stateC, stepC, "C", "C", executeC));
+  const box = document.createElement("div");
+  box.className = boxClass(stateC);
+  box.innerHTML = header(stateC);
+  box.appendChild(registerNode(stateC, "C"));
+  box.appendChild(sectionLabel("Transcript"));
+  box.appendChild(transcriptBox(stateC, "C"));
+  box.appendChild(sectionLabel("Program"));
+  box.appendChild(buildTape(stateC, stepC, "C", executeC));
+  root.appendChild(box);
 }
 function executeC(i, btn) {
   if (i !== stepC || stateC.halted) return;
