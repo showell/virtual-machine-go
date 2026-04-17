@@ -2,19 +2,16 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator — four computers</title>
+<title>VM Simulator — one computer</title>
 <style>
-  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1400px; color: #222; }
+  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 520px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
   .subtitle { color: #666; margin: 0 0 1.5em 0; }
   code { background: #f4f4f4; padding: 0.1em 0.3em; border-radius: 3px; }
 
-  .computers { display: flex; gap: 1em; align-items: flex-start; flex-wrap: nowrap; }
   .computer {
-    flex: 1 1 0;
-    min-width: 220px;
     border: 1px solid #999;
-    padding: 0.8em;
+    padding: 1em 1.2em;
     background: #fcfcfc;
   }
   .computer.halted-rejected { background: #fdf1f2; border-color: #d97279; }
@@ -26,16 +23,16 @@
     font-family: ui-monospace, monospace;
   }
   .input-tag {
-    font-size: 0.8em;
+    font-size: 0.85em;
     color: #666;
     font-family: ui-monospace, monospace;
-    margin-bottom: 0.6em;
+    margin-bottom: 0.8em;
     display: block;
   }
 
-  .state { margin-bottom: 0.8em; font-family: ui-monospace, monospace; font-size: 0.95em; }
+  .state { margin-bottom: 1em; font-family: ui-monospace, monospace; font-size: 1em; }
   .state div { padding: 0.2em 0; }
-  .state .label { display: inline-block; width: 5.5em; color: #666; }
+  .state .label { display: inline-block; width: 6em; color: #666; }
   .state .v { font-weight: bold; }
   .state .v.halted  { color: #d97706; }
   .state .v.accepted{ color: #2e7d32; }
@@ -45,32 +42,32 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: #666;
-    margin: 0.6em 0 0.3em 0;
+    margin: 0.8em 0 0.3em 0;
   }
 
-  .program { display: flex; flex-direction: column; gap: 0.25em; }
+  .program { display: flex; flex-direction: column; gap: 0.3em; }
   .op {
-    padding: 0.4em 0.6em;
+    padding: 0.5em 0.8em;
     font-family: ui-monospace, monospace;
-    font-size: 0.95em;
+    font-size: 1em;
     border: 1px solid #bbb;
     background: #f4f4f4;
     cursor: pointer;
     text-align: left;
   }
   .op:disabled { cursor: not-allowed; opacity: 0.6; }
-  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.4em - 1px) calc(0.6em - 1px); }
+  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.5em - 1px) calc(0.8em - 1px); }
   .op.done    { background: #e5e5e5; color: #666; text-decoration: line-through; }
   .op .num    { color: #999; font-size: 0.85em; margin-right: 0.3em; }
 
   .transcript {
     font-family: ui-monospace, monospace;
-    font-size: 0.85em;
+    font-size: 0.9em;
     white-space: pre;
     color: #444;
     background: #fafafa;
     border: 1px solid #ddd;
-    padding: 0.4em 0.6em;
+    padding: 0.5em 0.8em;
     min-height: 2em;
   }
 
@@ -80,14 +77,14 @@
 </head>
 <body>
 
-<h1>VM Simulator &mdash; four computers, same program</h1>
+<h1>VM Simulator &mdash; one computer</h1>
 <p class="subtitle">
-  Four independent computers, each with its own copy of the program
-  <code>decr, halve, zero, mod2, halve, zero</code>. Initial inputs 0, 1, 2, 3.
-  Clicking the highlighted instruction in <em>any</em> computer advances all four in lockstep.
+  A single computer runs the program
+  <code>decr, halve, zero, mod2, halve, zero</code>, starting with input 3.
+  Click the highlighted instruction to execute one step.
 </p>
 
-<div class="computers" id="computers"></div>
+<div id="computer-root"></div>
 
 <div class="controls">
   <button class="reset" onclick="reset()">Reset</button>
@@ -95,25 +92,21 @@
 
 <script>
 const PROGRAM = ["decr", "halve", "zero", "mod2", "halve", "zero"];
-const INITIAL_VALUES = [0, 1, 2, 3];
+const INITIAL_VALUE = 3;
 
-let computers, step;
+let computer, step;
 
 function reset() {
-  computers = INITIAL_VALUES.map((n, i) => ({
-    name:      "Computer " + i,
-    input:     n,
-    value:     n,
+  computer = {
+    name:      "Computer",
+    input:     INITIAL_VALUE,
+    value:     INITIAL_VALUE,
     halted:    false,
     accepted:  false,
     transcript: [],
-  }));
+  };
   step = 0;
   render();
-}
-
-function allHalted() {
-  return computers.every(c => c.halted);
 }
 
 function applyOp(c, op) {
@@ -126,18 +119,15 @@ function applyOp(c, op) {
 }
 
 function executeStep(i) {
-  if (i !== step || allHalted()) return;
+  if (i !== step || computer.halted) return;
   const op = PROGRAM[i];
-  for (const c of computers) {
-    if (c.halted) continue;
-    const before = c.value;
-    applyOp(c, op);
-    const stepNum = String(i + 1);
-    const opPad = op.padEnd(6);
-    let line = `${stepNum}  ${opPad}  ${before}\u2192${c.value}`;
-    if (c.halted) line += c.accepted ? "  ACCEPTED" : "  rejected";
-    c.transcript.push(line);
-  }
+  const before = computer.value;
+  applyOp(computer, op);
+  const stepNum = String(i + 1);
+  const opPad = op.padEnd(6);
+  let line = `${stepNum}  ${opPad}  ${before}\u2192${computer.value}`;
+  if (computer.halted) line += computer.accepted ? "  ACCEPTED" : "  rejected";
+  computer.transcript.push(line);
   step = i + 1;
   render();
 }
@@ -149,68 +139,62 @@ function boxClass(c) {
 }
 
 function render() {
-  const root = document.getElementById("computers");
+  const root = document.getElementById("computer-root");
   root.innerHTML = "";
-  const done = allHalted();
+  const c = computer;
+  const done = c.halted;
 
-  computers.forEach((c, ci) => {
-    const box = document.createElement("div");
-    box.className = boxClass(c);
+  const box = document.createElement("div");
+  box.className = boxClass(c);
 
-    // header
-    const h = document.createElement("h2");
-    h.textContent = c.name;
-    box.appendChild(h);
+  const h = document.createElement("h2");
+  h.textContent = c.name;
+  box.appendChild(h);
 
-    const input = document.createElement("span");
-    input.className = "input-tag";
-    input.textContent = "input: " + c.input;
-    box.appendChild(input);
+  const input = document.createElement("span");
+  input.className = "input-tag";
+  input.textContent = "input: " + c.input;
+  box.appendChild(input);
 
-    // state rows
-    const state = document.createElement("div");
-    state.className = "state";
-    state.innerHTML =
-      `<div><span class="label">value:</span>    <span class="v">${c.value}</span></div>` +
-      `<div><span class="label">halted:</span>   <span class="v ${c.halted ? "halted" : ""}">${c.halted}</span></div>` +
-      `<div><span class="label">accepted:</span> <span class="v ${c.accepted ? "accepted" : ""}">${c.accepted}</span></div>`;
-    box.appendChild(state);
+  const state = document.createElement("div");
+  state.className = "state";
+  state.innerHTML =
+    `<div><span class="label">value:</span>    <span class="v">${c.value}</span></div>` +
+    `<div><span class="label">halted:</span>   <span class="v ${c.halted ? "halted" : ""}">${c.halted}</span></div>` +
+    `<div><span class="label">accepted:</span> <span class="v ${c.accepted ? "accepted" : ""}">${c.accepted}</span></div>`;
+  box.appendChild(state);
 
-    // program label
-    const pl = document.createElement("div");
-    pl.className = "section-label";
-    pl.textContent = "Program";
-    box.appendChild(pl);
+  const pl = document.createElement("div");
+  pl.className = "section-label";
+  pl.textContent = "Program";
+  box.appendChild(pl);
 
-    // program buttons
-    const prog = document.createElement("div");
-    prog.className = "program";
-    PROGRAM.forEach((op, i) => {
-      const b = document.createElement("button");
-      let cls = "op";
-      if (i < step) cls += " done";
-      else if (i === step && !done) cls += " current";
-      b.className = cls;
-      b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
-      b.onclick = () => executeStep(i);
-      b.disabled = (i !== step) || done;
-      prog.appendChild(b);
-    });
-    box.appendChild(prog);
-
-    // transcript label
-    const tl = document.createElement("div");
-    tl.className = "section-label";
-    tl.textContent = "Transcript";
-    box.appendChild(tl);
-
-    const tr = document.createElement("div");
-    tr.className = "transcript";
-    tr.textContent = c.transcript.length ? c.transcript.join("\n") : "(no steps yet)";
-    box.appendChild(tr);
-
-    root.appendChild(box);
+  const prog = document.createElement("div");
+  prog.className = "program";
+  PROGRAM.forEach((op, i) => {
+    const b = document.createElement("button");
+    let cls = "op";
+    if (i < step) cls += " done";
+    else if (i === step && !done) cls += " current";
+    b.className = cls;
+    b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
+    b.onclick = () => executeStep(i);
+    b.disabled = (i !== step) || done;
+    prog.appendChild(b);
   });
+  box.appendChild(prog);
+
+  const tl = document.createElement("div");
+  tl.className = "section-label";
+  tl.textContent = "Transcript";
+  box.appendChild(tl);
+
+  const tr = document.createElement("div");
+  tr.className = "transcript";
+  tr.textContent = c.transcript.length ? c.transcript.join("\n") : "(no steps yet)";
+  box.appendChild(tr);
+
+  root.appendChild(box);
 }
 
 reset();
