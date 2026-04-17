@@ -63,7 +63,7 @@ ui/02-dock-beside           041d2f0  op travels to register without overlap
 ui/03-tape-consumed         2dbbf86  Turing tape slides; history clips
 ui/04-transcript-between    d4a18e1  transcript between register and tape
 ui/05-single-pane-baseline  18413f6  winning design promoted from Pane C
-ui/06-color-pass            (pending) compaction + green button + slate register
+ui/06-color-pass            1163a83  compaction + green button + slate register
 ```
 
 `git tag -n` shows the full annotated messages. Each tag
