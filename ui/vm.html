@@ -2,64 +2,68 @@
 <!--
   vm.html — Cook-Levin VM step-through simulator
 
-  Design history: 2026-04-16/17 iteration with Steve.
+  Currently: voting harness for three compaction variants
+  (2026-04-17 AM). Promote the winner back to the single-pane
+  canonical shape — see tag ui/05-single-pane-baseline for the
+  structure to preserve. The winning shrink pass should land at
+  ui/06-compact-baseline (or similar).
+
+  Design history:
     Essay: ../../angry-gopher/showell/claude_writings/phase_not_motion.md
     README: ./README.md
     Sidecar: ./vm.claude
-    Milestone tags: ui/01-star-appears, ui/02-dock-beside,
-                    ui/03-tape-consumed, ui/04-transcript-between
-
-  Vertical stack (load-bearing order, don't rearrange):
-    register (protagonist, pulses on click)
-      -> transcript (history log, grows downward)
-        -> tape (program buttons, slides up on click)
-  Reading down the column reads past -> present -> future.
-
-  Single-pane canonical design. Click the highlighted instruction
-  in the tape to advance one step.
+    Milestone tags: ui/01-star-appears .. ui/05-single-pane-baseline
 -->
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator</title>
+<title>VM Simulator — three compaction variants</title>
 <style>
-  :root { --row-h: 2.15em; }
-  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 560px; color: #222; }
+  :root { --row-h: 2em; }
+  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1400px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
-  .subtitle { color: #666; margin: 0 0 1.5em 0; }
+  .subtitle { color: #666; margin: 0 0 2em 0; }
   code { background: #f4f4f4; padding: 0.1em 0.3em; border-radius: 3px; }
 
+  .panes { display: flex; gap: 2em; align-items: flex-start; }
+  .pane  { flex: 0 0 auto; }
+  .pane > h2 {
+    font-size: 0.95em;
+    margin: 0 0 0.4em 0;
+    color: #333;
+  }
+  .pane > .tag {
+    display: block;
+    font-size: 0.78em;
+    color: #666;
+    margin-bottom: 0.8em;
+    line-height: 1.4;
+    max-width: 22em;
+  }
+
+  /* Shared base styles — variant classes override below. */
   .computer {
     border: 1px solid #999;
-    padding: 1em 1.2em;
     background: #fcfcfc;
     position: relative;
   }
   .computer.halted-rejected { background: #fdf1f2; border-color: #d97279; }
   .computer.accepted        { background: #edf7ee; border-color: #2e7d32; }
   .computer h3 { font-size: 1em; margin: 0 0 0.2em 0; font-family: ui-monospace, monospace; }
-  .input-tag { font-size: 0.85em; color: #666; font-family: ui-monospace, monospace; margin-bottom: 0.8em; display: block; }
+  .input-tag { font-size: 0.82em; color: #666; font-family: ui-monospace, monospace; display: block; }
 
-  .register-bay {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin: 0.4em 0 1em 0;
-  }
+  .register-bay { display: flex; flex-direction: column; align-items: center; }
   .register { display: flex; flex-direction: column; align-items: center; gap: 0.2em; }
   .register-label {
-    font-size: 0.7em;
+    font-size: 0.68em;
     text-transform: uppercase;
     letter-spacing: 0.15em;
     color: #666;
   }
   .register-display {
     font-family: ui-monospace, monospace;
-    font-size: 3em;
     font-weight: bold;
     line-height: 1;
-    padding: 0.2em 0.4em;
-    min-width: 2em;
     text-align: center;
     background: #111;
     color: #ffd666;
@@ -77,9 +81,9 @@
   .projectile {
     position: absolute;
     font-family: ui-monospace, monospace;
-    font-size: 0.95em;
+    font-size: 0.88em;
     font-weight: bold;
-    padding: 0.3em 0.55em;
+    padding: 0.25em 0.5em;
     background: #fff3bf;
     border: 2px solid #ff8c00;
     color: #a66200;
@@ -91,23 +95,22 @@
   .projectile.docked { transition: opacity 260ms ease-out; }
 
   .section-label {
-    font-size: 0.7em;
+    font-size: 0.68em;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: #666;
-    margin: 0.7em 0 0.3em 0;
   }
 
   .tape-viewport {
     position: relative;
     height: calc(var(--row-h) * 4 + 0.6em);
     overflow: hidden;
-    padding-left: 1.6em;
+    padding-left: 1.4em;
   }
   .tape-content {
     display: flex;
     flex-direction: column;
-    gap: 0.25em;
+    gap: 0.2em;
     transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   .row { display: flex; min-height: var(--row-h); }
@@ -116,9 +119,9 @@
     top: calc(var(--row-h) / 2);
     transform: translateY(-50%);
     left: 0;
-    width: 1.4em;
+    width: 1.2em;
     font-family: ui-monospace, monospace;
-    font-size: 1.1em;
+    font-size: 1em;
     color: #ff8c00;
     text-align: center;
     pointer-events: none;
@@ -126,7 +129,7 @@
   .head-underline {
     position: absolute;
     top: calc(var(--row-h) - 2px);
-    left: 1.6em;
+    left: 1.4em;
     right: 0;
     height: 2px;
     background: #ff8c00;
@@ -135,67 +138,106 @@
   }
 
   .op {
-    padding: 0.4em 0.7em;
+    padding: 0.35em 0.6em;
     font-family: ui-monospace, monospace;
     font-size: 0.9em;
     border: 1px solid #bbb;
     background: #f4f4f4;
     cursor: pointer;
     text-align: left;
-    width: 100%;
+    width: 8em;
   }
   .op:disabled { cursor: not-allowed; }
-  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.4em - 1px) calc(0.7em - 1px); }
+  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.35em - 1px) calc(0.6em - 1px); }
   .op.done    { background: #e5e5e5; color: #888; text-decoration: line-through; }
-  .op .num    { color: #999; font-size: 0.85em; margin-right: 0.3em; }
+  .op .num    { color: #999; font-size: 0.82em; margin-right: 0.25em; }
 
   .transcript-box {
     font-family: ui-monospace, monospace;
-    font-size: 0.85em;
+    font-size: 0.82em;
     color: #444;
     background: #fafafa;
     border: 1px solid #ddd;
-    padding: 0.4em 0.6em;
-    min-height: calc(var(--row-h) * 3);
   }
-  .transcript-line {
-    padding: 0.1em 0;
-    white-space: pre;
-    animation: slide-in 260ms ease-out;
-  }
+  .transcript-line { white-space: pre; animation: slide-in 260ms ease-out; }
   @keyframes slide-in {
     from { opacity: 0; transform: translateY(-4px); }
     to   { opacity: 1; transform: translateY(0); }
   }
   .transcript-empty { color: #bbb; font-style: italic; }
 
+  /* =====================================================
+     Variant A — Targeted only: register -15% width, buttons
+     3x narrower. Otherwise unchanged from baseline.
+     ===================================================== */
+  .variant-A .computer          { padding: 1em 1.2em; }
+  .variant-A .register-display  { font-size: 2.55em; padding: 0.2em 0.4em; min-width: 1.7em; }
+  .variant-A .register-bay      { margin: 0.4em 0 1em 0; }
+  .variant-A .section-label     { margin: 0.7em 0 0.3em 0; }
+  .variant-A .transcript-box    { padding: 0.4em 0.6em; min-height: calc(var(--row-h) * 3); }
+  .variant-A .transcript-line   { padding: 0.1em 0; }
+
+  /* =====================================================
+     Variant B — Tighter paddings throughout.
+     ===================================================== */
+  .variant-B .computer          { padding: 0.7em 0.9em; }
+  .variant-B .register-display  { font-size: 2.55em; padding: 0.18em 0.35em; min-width: 1.7em; }
+  .variant-B .register-bay      { margin: 0.3em 0 0.7em 0; }
+  .variant-B .section-label     { margin: 0.5em 0 0.2em 0; }
+  .variant-B .transcript-box    { padding: 0.3em 0.5em; min-height: calc(var(--row-h) * 2); }
+  .variant-B .transcript-line   { padding: 0.05em 0; }
+
+  /* =====================================================
+     Variant C — Drop section labels; rely on visual
+     distinction (dark register, gray transcript, tape).
+     Same tight paddings as B.
+     ===================================================== */
+  .variant-C .computer          { padding: 0.7em 0.9em; }
+  .variant-C .register-display  { font-size: 2.55em; padding: 0.18em 0.35em; min-width: 1.7em; }
+  .variant-C .register-bay      { margin: 0.3em 0 0.7em 0; }
+  .variant-C .section-label     { display: none; }
+  .variant-C .transcript-box    { padding: 0.3em 0.5em; min-height: calc(var(--row-h) * 2); margin-bottom: 0.7em; }
+  .variant-C .transcript-line   { padding: 0.05em 0; }
+
   .controls { margin-top: 1em; }
-  button.reset { padding: 0.4em 1em; cursor: pointer; font-size: 0.9em; }
+  button.reset { padding: 0.35em 0.9em; cursor: pointer; font-size: 0.85em; }
 </style>
 </head>
 <body>
 
-<h1>VM Simulator</h1>
+<h1>VM Simulator &mdash; compaction variants</h1>
 <p class="subtitle">
-  Program: <code>decr, halve, zero, mod2, halve, zero</code>, input 3. Click the highlighted instruction to advance one step. The tape slides, the register pulses, the transcript accumulates.
+  Same register-shrink (-15%) and button-narrow (3x) in all three. They differ on how much more to tighten. Click around each; pick the level of compaction that feels right.
 </p>
 
-<div id="computer-root"></div>
-
-<div class="controls"><button class="reset" onclick="reset()">Reset</button></div>
+<div class="panes">
+  <div class="pane">
+    <h2>Variant A &mdash; targeted only</h2>
+    <span class="tag">Just the two requested shrinks. Everything else baseline.</span>
+    <div class="variant-A" id="pane-A"></div>
+    <div class="controls"><button class="reset" onclick="resetA()">Reset</button></div>
+  </div>
+  <div class="pane">
+    <h2>Variant B &mdash; tighter paddings</h2>
+    <span class="tag">A + tighter box padding, smaller gaps between sections, shorter transcript min-height.</span>
+    <div class="variant-B" id="pane-B"></div>
+    <div class="controls"><button class="reset" onclick="resetB()">Reset</button></div>
+  </div>
+  <div class="pane">
+    <h2>Variant C &mdash; drop section labels</h2>
+    <span class="tag">B + remove "Program"/"Transcript" section labels; rely on visual distinction.</span>
+    <div class="variant-C" id="pane-C"></div>
+    <div class="controls"><button class="reset" onclick="resetC()">Reset</button></div>
+  </div>
+</div>
 
 <script>
 const PROGRAM = ["decr", "halve", "zero", "mod2", "halve", "zero"];
 const INITIAL_VALUE = 3;
 
-let state, step;
-
-function reset() {
-  state = { input: INITIAL_VALUE, value: INITIAL_VALUE, halted: false, accepted: false, steps: [] };
-  step = 0;
-  render();
+function makeComputer() {
+  return { input: INITIAL_VALUE, value: INITIAL_VALUE, halted: false, accepted: false, steps: [] };
 }
-
 function applyOp(c, op) {
   const before = c.value;
   switch (op) {
@@ -206,21 +248,18 @@ function applyOp(c, op) {
   }
   return { op, before, after: c.value, halted: c.halted, accepted: c.accepted };
 }
-
 function boxClass(c) {
   if (c.accepted) return "computer accepted";
   if (c.halted)   return "computer halted-rejected";
   return "computer";
 }
-
-function pulseRegister() {
-  const d = document.getElementById("reg");
+function pulseRegister(paneId) {
+  const d = document.getElementById(paneId + "-reg");
   requestAnimationFrame(() => {
     d.classList.add("pulse");
     setTimeout(() => d.classList.remove("pulse"), 180);
   });
 }
-
 function makeProjectile(box, btn, text) {
   const boxRect = box.getBoundingClientRect();
   const btnRect = btn.getBoundingClientRect();
@@ -232,64 +271,44 @@ function makeProjectile(box, btn, text) {
   box.appendChild(proj);
   return proj;
 }
-
-function dockBesideRegister(btn, opText, postArrival) {
+function dockBesideRegister(paneId, btn, opText, postArrival) {
   const box = btn.closest(".computer");
   const boxRect = box.getBoundingClientRect();
   const btnRect = btn.getBoundingClientRect();
-  const reg = document.getElementById("reg").getBoundingClientRect();
+  const reg = document.getElementById(paneId + "-reg").getBoundingClientRect();
   const proj = makeProjectile(box, btn, opText);
-
-  const targetX = (reg.left - boxRect.left) - proj.offsetWidth - 10;
+  const targetX = (reg.left - boxRect.left) - proj.offsetWidth - 8;
   const targetY = (reg.top  - boxRect.top)  + (reg.height / 2) - (proj.offsetHeight / 2);
   const dx = targetX - (btnRect.left - boxRect.left);
   const dy = targetY - (btnRect.top  - boxRect.top);
-
   requestAnimationFrame(() => { proj.style.transform = `translate(${dx}px, ${dy}px)`; });
-
   setTimeout(() => {
     proj.classList.add("docked");
     proj.style.opacity = "0";
-    pulseRegister();
+    pulseRegister(paneId);
     postArrival();
     setTimeout(() => proj.remove(), 260);
   }, 340);
 }
-
-function slideTape(step) {
-  const tape = document.getElementById("tape");
+function slideTape(paneId, step) {
+  const tape = document.getElementById(paneId + "-tape");
   if (!tape) return;
   tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
 }
 
-function executeStep(i, btn) {
-  if (i !== step || state.halted) return;
-  dockBesideRegister(btn, PROGRAM[i], () => {
-    const s = applyOp(state, PROGRAM[i]);
-    state.steps.push(s);
-    step = i + 1;
-    slideTape(step);
-    setTimeout(() => render(), 320);
-  });
-}
-
-function render() {
-  const root = document.getElementById("computer-root");
-  root.innerHTML = "";
+function buildComputer(state, step, paneId, onClick) {
   const c = state;
-
   const box = document.createElement("div");
   box.className = boxClass(c);
   box.innerHTML = `<h3>Computer</h3><span class="input-tag">input: ${c.input}</span>`;
 
-  // register (protagonist, top)
   const bay = document.createElement("div");
   bay.className = "register-bay";
   const reg = document.createElement("div");
   reg.className = "register";
   const regDisp = document.createElement("div");
   regDisp.className = "register-display";
-  regDisp.id = "reg";
+  regDisp.id = paneId + "-reg";
   regDisp.textContent = c.value;
   const regLabel = document.createElement("div");
   regLabel.className = "register-label";
@@ -299,7 +318,6 @@ function render() {
   bay.appendChild(reg);
   box.appendChild(bay);
 
-  // transcript (history, middle)
   const tLabel = document.createElement("div");
   tLabel.className = "section-label";
   tLabel.textContent = "Transcript";
@@ -325,7 +343,6 @@ function render() {
   }
   box.appendChild(tBox);
 
-  // tape (pending, bottom)
   const pLabel = document.createElement("div");
   pLabel.className = "section-label";
   pLabel.textContent = "Program";
@@ -343,8 +360,7 @@ function render() {
 
   const tape = document.createElement("div");
   tape.className = "tape-content";
-  tape.id = "tape";
-
+  tape.id = paneId + "-tape";
   const done = c.halted;
   PROGRAM.forEach((op, i) => {
     const row = document.createElement("div");
@@ -355,20 +371,78 @@ function render() {
     else if (i === step && !done) cls += " current";
     b.className = cls;
     b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
-    b.onclick = () => executeStep(i, b);
+    b.onclick = () => onClick(i, b);
     b.disabled = (i !== step) || done;
     row.appendChild(b);
     tape.appendChild(row);
   });
-
   viewport.appendChild(tape);
   if (step > 0) tape.style.transform = `translateY(calc(var(--row-h) * ${-step}))`;
   box.appendChild(viewport);
 
-  root.appendChild(box);
+  return box;
 }
 
-reset();
+/* --- Pane A --- */
+let stateA, stepA;
+function resetA() { stateA = makeComputer(); stepA = 0; renderA(); }
+function renderA() {
+  const root = document.getElementById("pane-A");
+  root.innerHTML = "";
+  root.appendChild(buildComputer(stateA, stepA, "A", executeA));
+}
+function executeA(i, btn) {
+  if (i !== stepA || stateA.halted) return;
+  dockBesideRegister("A", btn, PROGRAM[i], () => {
+    const s = applyOp(stateA, PROGRAM[i]);
+    stateA.steps.push(s);
+    stepA = i + 1;
+    slideTape("A", stepA);
+    setTimeout(() => renderA(), 320);
+  });
+}
+
+/* --- Pane B --- */
+let stateB, stepB;
+function resetB() { stateB = makeComputer(); stepB = 0; renderB(); }
+function renderB() {
+  const root = document.getElementById("pane-B");
+  root.innerHTML = "";
+  root.appendChild(buildComputer(stateB, stepB, "B", executeB));
+}
+function executeB(i, btn) {
+  if (i !== stepB || stateB.halted) return;
+  dockBesideRegister("B", btn, PROGRAM[i], () => {
+    const s = applyOp(stateB, PROGRAM[i]);
+    stateB.steps.push(s);
+    stepB = i + 1;
+    slideTape("B", stepB);
+    setTimeout(() => renderB(), 320);
+  });
+}
+
+/* --- Pane C --- */
+let stateC, stepC;
+function resetC() { stateC = makeComputer(); stepC = 0; renderC(); }
+function renderC() {
+  const root = document.getElementById("pane-C");
+  root.innerHTML = "";
+  root.appendChild(buildComputer(stateC, stepC, "C", executeC));
+}
+function executeC(i, btn) {
+  if (i !== stepC || stateC.halted) return;
+  dockBesideRegister("C", btn, PROGRAM[i], () => {
+    const s = applyOp(stateC, PROGRAM[i]);
+    stateC.steps.push(s);
+    stepC = i + 1;
+    slideTape("C", stepC);
+    setTimeout(() => renderC(), 320);
+  });
+}
+
+resetA();
+resetB();
+resetC();
 </script>
 
 </body>
