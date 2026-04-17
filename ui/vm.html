@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <title>VM Simulator — 4 registers in parallel</title>
 <style>
-  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 820px; color: #222; }
+  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 960px; color: #222; }
+  .panes { display: flex; gap: 2em; align-items: flex-start; }
+  .left-pane  { flex: 0 0 auto; }
+  .right-pane { flex: 1 1 auto; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
   .subtitle { color: #666; margin: 0 0 1.5em 0; }
   code { background: #f4f4f4; padding: 0.1em 0.3em; border-radius: 3px; }
@@ -41,7 +44,7 @@
   td.accepted-true { background: #c8e6c9; }
   td.rejected      { background: #f8d7da; }
 
-  .program { margin: 0 0 1em 0; display: flex; gap: 0.4em; flex-wrap: wrap; }
+  .program { margin: 0 0 1em 0; display: flex; flex-direction: column; gap: 0.4em; }
   .op {
     padding: 0.6em 1em;
     font-family: ui-monospace, monospace;
@@ -49,7 +52,8 @@
     border: 1px solid #999;
     background: #f4f4f4;
     cursor: pointer;
-    min-width: 80px;
+    min-width: 140px;
+    text-align: left;
   }
   .op:disabled { cursor: not-allowed; opacity: 0.5; }
   .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.6em - 1px) calc(1em - 1px); }
@@ -68,27 +72,31 @@
   Click the highlighted instruction to advance all four by one step.
 </p>
 
-<table class="registers" id="registers">
-  <thead>
-    <tr><th>register</th><th>ax</th><th>halted</th><th>accepted</th><th>transcript</th></tr>
-  </thead>
-  <tbody id="regBody"></tbody>
-</table>
-
-<div class="program" id="program"></div>
-
-<button class="reset" onclick="reset()">Reset</button>
+<div class="panes">
+  <div class="left-pane">
+    <div class="program" id="program"></div>
+    <button class="reset" onclick="reset()">Reset</button>
+  </div>
+  <div class="right-pane">
+    <table class="registers" id="registers">
+      <thead>
+        <tr><th>register</th><th>value</th><th>halted</th><th>accepted</th><th>transcript</th></tr>
+      </thead>
+      <tbody id="regBody"></tbody>
+    </table>
+  </div>
+</div>
 
 <script>
 const PROGRAM = ["decr", "halve", "zero", "mod2", "halve", "zero"];
-const INITIAL_AX = [0, 1, 2, 3];
+const INITIAL_VALUES = [0, 1, 2, 3];
 
 let registers, step;
 
 function reset() {
-  registers = INITIAL_AX.map((n, i) => ({
+  registers = INITIAL_VALUES.map((n, i) => ({
     name: "R" + i,
-    ax: n,
+    value: n,
     halted: false,
     accepted: false,
     transcript: [],
@@ -103,10 +111,10 @@ function allHalted() {
 
 function applyOp(r, op) {
   switch (op) {
-    case "halve": r.ax = Math.floor(r.ax / 2); break;
-    case "zero":  if (r.ax === 0) { r.halted = true; r.accepted = true; } break;
-    case "decr":  if (r.ax === 0) { r.halted = true; } else { r.ax--; } break;
-    case "mod2":  r.ax = r.ax % 2; break;
+    case "halve": r.value = Math.floor(r.value / 2); break;
+    case "zero":  if (r.value === 0) { r.halted = true; r.accepted = true; } break;
+    case "decr":  if (r.value === 0) { r.halted = true; } else { r.value--; } break;
+    case "mod2":  r.value = r.value % 2; break;
   }
 }
 
@@ -115,11 +123,11 @@ function executeStep(i) {
   const op = PROGRAM[i];
   for (const r of registers) {
     if (r.halted) continue;
-    const axBefore = r.ax;
+    const valueBefore = r.value;
     applyOp(r, op);
     const stepNum = String(i + 1);
     const opPad = op.padEnd(6);
-    let line = `${stepNum}  ${opPad}  ${axBefore}\u2192${r.ax}`;
+    let line = `${stepNum}  ${opPad}  ${valueBefore}\u2192${r.value}`;
     if (r.halted) line += r.accepted ? "  ACCEPTED" : "  rejected";
     r.transcript.push(line);
   }
@@ -143,7 +151,7 @@ function render() {
     const transcriptText = r.transcript.length ? r.transcript.join("\n") : "(no steps yet)";
     tr.innerHTML =
       `<td class="name">${r.name}</td>` +
-      `<td>${r.ax}</td>` +
+      `<td>${r.value}</td>` +
       `<td class="${haltedCls.trim()}">${r.halted}</td>` +
       `<td class="${acceptedCls.trim()}">${r.accepted}</td>` +
       `<td class="transcript">${transcriptText}</td>`;
