@@ -1,0 +1,30 @@
+# main.go — WORKHORSE (trivial)
+
+Entry point. 5 lines. Calls `lengthStudy()` by default.
+
+## Status
+
+- **Label:** WORKHORSE. Structurally trivial; changes here are
+  routing decisions, not logic.
+
+## What it does
+
+Calls one of the exploration functions. Currently
+`lengthStudy()`. To exercise other parts of the pipeline,
+swap for:
+
+- `Compose(program, true)` + `Verify(program, accepted)` — run
+  the symbolic composer and cross-check against the
+  interpreter.
+- `probe()` — dump master-step-polynomial stats.
+
+## Convention
+
+Switching entry points is edit-main-recompile-run rather than
+a flag, because the pipeline has no CLI and adding one would
+be ceremony. Small script, personal tool.
+
+## Pointers
+
+- Default entry: `length_study.claude`
+- Other options: `compose.claude`, `probe.claude`

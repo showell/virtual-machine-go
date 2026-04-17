@@ -1,0 +1,60 @@
+# tutorial.html — EARLY
+
+Six-page SPA presentation for the Cook-Levin VM. Alternates
+explainer pages and interactive pages. Target audience: MIT
+students (know what a register is; don't know what *this* VM
+is trying to demonstrate).
+
+## Status
+
+- **Label:** EARLY. Structure is stable; content will churn as
+  we refine explainer prose and potentially add more pages.
+
+## Page order (load-bearing)
+
+The explain/see rhythm is the point. Don't rearrange without
+thinking through the rhythm:
+
+1. **Opcodes** — explainer. What's in the machine, what
+   languages mean, the Cook-Levin hook.
+2. **Meet the opcodes** — interactive. The four cards.
+3. **Single-register operation** — explainer. The run cycle,
+   the three possible endings.
+4. **How the VM works** — interactive. Single-computer
+   step-through.
+5. **Parallel operation** — explainer. Language-as-subset, why
+   four machines in parallel.
+6. **All four inputs at once** — interactive. Lockstep
+   four-computer view.
+
+## Design language
+
+Reuses ui/06-color-pass wholesale (slate register, indigo pulse,
+green call-to-action button, dock-beside motion, tape-consumed
+layout). All interactive content matches vm.html's design. The
+explainer pages use a green-bordered "handoff" callout to preview
+the next page.
+
+## Chrome
+
+- Header: title, progress dots, small Prev/Next.
+- Footer: large Prev/Next.
+- Keyboard: ←/→ nav.
+
+Both nav clusters stay in sync via a single `currentPage`
+variable and a shared `renderCurrent()` pass.
+
+## Computer factory
+
+`createComputer({ input, onOpClick })` is shared by pages 4 and
+6. Each computer owns its state; the lockstep view's click
+handler forwards every click to every computer's `advance()`.
+Projectile / pulse / slide are self-contained per instance.
+
+## Pointers
+
+- Design history + vocabulary: `../README.md`
+- Sidecar of the canonical single-pane: `vm.claude`
+- Opcode reference used on page 2: `opcodes.html` (standalone variant)
+- Narrative: `~/showell_repos/angry-gopher/showell/claude_writings/phase_not_motion.md`
+- Milestone: `ui/07-tutorial-scaffold` tag

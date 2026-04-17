@@ -1,0 +1,67 @@
+# stepper.go — INTRICATE
+
+The Cook-Levin move in miniature: boolean operators lifted into
+polynomial arithmetic. This is the pedagogical center of the repo.
+
+## Status
+
+- **Label:** INTRICATE. Don't simplify mechanically; the structure
+  is what makes the algebraization legible.
+- Faithful Go port of `~/showell_repos/virtual-machine/stepper.py`.
+
+## The algebraization trick
+
+Booleans live inside {0, 1}, which is closed under:
+
+```
+NOT(x) = 1 - x
+AND(x, y) = x * y
+OR(x, y) = (x + y) - (x * y)
+```
+
+Every boolean expression therefore becomes a polynomial with
+integer coefficients that produces a 0/1 output when fed 0/1
+inputs. `boolNot`, `boolAnd`, `boolOr` are the primitives;
+everything else is composition.
+
+## The two modes of ConstructPolynomials
+
+`ConstructPolynomials` is deliberately polymorphic over its
+Poly inputs:
+
+- Called with bare `Var(...)` — produces the **master step
+  polynomial**: four polynomials in (hb, lb, halted, accepted,
+  op_hb, op_lb) that evaluate the next state from the current.
+  Good for per-step numeric evaluation.
+
+- Called with **polynomial state inputs** (e.g., h0, l0 for the
+  initial state, or prior-step's polynomials) — produces the
+  next-state polynomials directly, with no substitution pass
+  required. This is what `compose.go` exploits for symbolic
+  six-step composition.
+
+The dual-mode property is load-bearing. Removing it would force
+`compose.go` to do variable substitution at every step, which
+is noisier and slower. `StepPolynomials()` is convenience for
+the numeric-eval mode.
+
+## Key invariants
+
+- All input polynomials must evaluate to 0 or 1 for the output
+  to be 0 or 1. This is the algebraization contract.
+- Once `halted` is 1, `runsPass` absorbs the carry-through; no
+  other opcode fires. This keeps the "halted states propagate"
+  semantics intact.
+
+## Enumerate-and-bridge
+
+This is the symbolic half of the bridge. The direct half is
+`vm.go`'s `runProgram`. They must agree — enforced by
+`Verify()` in compose.go.
+
+## Pointers
+
+- Direct interpreter: `vm.claude`
+- Composition harness: `compose.claude`
+- Polynomial substrate: `poly.claude`
+- Narrative: `~/showell_repos/angry-gopher/showell/claude_writings/cook_levin_in_miniature.md`

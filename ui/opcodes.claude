@@ -1,0 +1,32 @@
+# opcodes.html — EARLY
+
+Standalone two-draft reference-card page for the four VM
+opcodes. Draft B (per-opcode cards) won the vote and is the
+format now embedded inside `tutorial.html` page 2.
+
+## Status
+
+- **Label:** EARLY. Kept around as the isolated component so we
+  can iterate on the reference-card design without touching the
+  full tutorial page.
+
+## What it is
+
+One HTML file, two side-by-side drafts:
+
+- **Draft A** — transition table (rows = opcodes, cols = inputs).
+- **Draft B** — per-opcode cards with monospace title, 1-line
+  description, and the concrete `n → result` mapping.
+
+Draft B won. Draft A remains for reference and contrast.
+
+## Relationship to tutorial.html
+
+The opcode-card rendering in `tutorial.html`'s `renderWelcome`
+is a port of Draft B. If you change the design here, also
+update tutorial.html page 2. (This is a short-term duplication;
+an enumerate-and-bridge opportunity if the drift becomes real.)
+
+## Pointers
+
+- Consumer: `tutorial.html` page 2

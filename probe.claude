@@ -1,0 +1,33 @@
+# probe.go — SPIKE
+
+Tiny debug helper: prints size + degree stats of the raw master
+step polynomial. Useful when debugging the stepper or verifying
+that the master polynomial hasn't grown unexpectedly after a
+stepper edit.
+
+## Status
+
+- **Label:** SPIKE. Not part of any regular flow. Safe to delete
+  if the stepper stabilizes and the master polynomial's shape
+  is no longer a debugging surface.
+
+## What it does
+
+Builds the master step polynomial via `StepPolynomials()` and
+prints, for each of the four output polynomials:
+- Number of monomials
+- Max |coefficient|
+- Max degree
+- Variable names used
+
+No assertions. Pure observation.
+
+## When to use
+
+Mostly useful right after a change to `stepper.go` to confirm
+the master polynomial is still roughly the expected size. Not
+called by anything else.
+
+## Pointers
+
+- Consumer of master polynomial: `stepper.claude`

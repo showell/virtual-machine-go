@@ -1,0 +1,44 @@
+# vm.go — WORKHORSE
+
+The reference interpreter for the Cook-Levin VM. The canonical
+semantics — every other execution path in this repo must agree
+with `runProgram(n, program)`.
+
+## Status
+
+- **Label:** WORKHORSE. Stable, no expected churn.
+- Faithful Go port of `~/showell_repos/virtual-machine/virtual_machine.py`'s `run_progam`.
+
+## What it does
+
+Defines the four opcodes and runs a program to completion:
+
+```
+halve : AX ← AX/2        (integer divide)
+zero  : AX=0 → halt+accept; else no-op
+decr  : AX=0 → halt (reject); else AX ← AX-1
+mod2  : AX ← AX mod 2
+```
+
+`runProgram(n, program)` runs the program on initial AX=n and
+returns true iff the program accepted. Once halted, subsequent
+opcodes are skipped.
+
+## Notable divergence from the Python original
+
+Python had `nada` (no-op) as opcode 0. Go has `halve` (integer
+divide by 2). This was a deliberate pedagogical change — `halve`
+makes the UI walk-throughs more interesting because it actually
+mutates AX in a non-trivial way.
+
+## Enumerate-and-bridge
+
+This file is one half of the bridge. The symbolic side is
+`stepper.go` + `compose.go`. They must agree on every
+(input, program) pair — see `Verify()` in compose.go.
+
+## Pointers
+
+- Paired symbolic version: `stepper.claude`, `compose.claude`
+- Tutorial UI: `ui/vm.html`, `ui/tutorial.html`
+- Narrative: `~/showell_repos/angry-gopher/showell/claude_writings/cook_levin_in_miniature.md`

@@ -1,0 +1,58 @@
+# compose.go — INTRICATE
+
+Six-step symbolic composition of the step polynomial for a fixed
+program. Produces `(hb, lb, halted, accepted)` as polynomials in
+the initial-state variables `(h0, l0)`. The literal Cook-Levin
+"computation as a formula" shape.
+
+## Status
+
+- **Label:** INTRICATE. Don't mechanically simplify; the
+  composition loop and abort caps are the point.
+
+## What it does
+
+`Compose(program, verbose)` threads state polynomials through six
+symbolic applications of `ConstructPolynomials`. At step i:
+
+1. Feed the current state polynomials into
+   `ConstructPolynomials` with the opcode bits as constants.
+2. Receive the next-state polynomials (still in h0, l0).
+3. Check the size caps.
+4. Replace state with new state.
+
+After six steps, `accepted(h0, l0)` is a polynomial that
+evaluates to 1 iff the program accepts the input `AX = 2*h0 + l0`.
+
+`Verify(program, accepted)` evaluates that polynomial at all
+four (h0, l0) points and compares against `runProgram(n, program)`.
+When they agree for all n, the composition is confirmed.
+
+## Why the caps
+
+Symbolic composition blows up. `MaxMonomials` (1M) and
+`MaxStepSeconds` (600s) are circuit breakers. A well-behaved
+6-step program produces polynomials of maybe tens to hundreds
+of monomials. Badly-behaved ones — or bugs — can balloon past
+a million quickly. Aborting with a partial report is much
+better than hanging.
+
+## Enumerate-and-bridge
+
+`Verify` is the bridge enforcement: the composed polynomial and
+the direct interpreter must agree on every input. They are
+implemented by fundamentally different mechanisms (polynomial
+arithmetic vs imperative mutation), so agreement is meaningful.
+
+## Uses polyomorphism from stepper.go
+
+`ConstructPolynomials` is called here with polynomial state
+inputs and integer opcode bits. This works because stepper.go's
+function is polymorphic over its Poly inputs — see stepper.claude.
+That avoids a per-step variable-substitution pass.
+
+## Pointers
+
+- Step polynomial source: `stepper.claude`
+- Direct interpreter for verification: `vm.claude`
+- Narrative: `~/showell_repos/angry-gopher/showell/claude_writings/cook_levin_in_miniature.md`

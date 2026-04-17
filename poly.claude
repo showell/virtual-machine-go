@@ -1,0 +1,57 @@
+# poly.go — CLEAN_INFRA
+
+Symbolic polynomial library with *big.Int coefficients. Supports
+the stepper/compose pipeline; also reusable on its own.
+
+## Status
+
+- **Label:** CLEAN_INFRA. Promoted from EARLY once the stepper
+  and composer started depending on it load-bearing.
+- Port of Python `poly.py`. Same structure, different coefficient
+  type (big.Int instead of native int) so composition depth is
+  unbounded.
+
+## Three-layer data structure
+
+Mirrors the mathematics, not an invented ontology:
+
+- **varPower** — one variable raised to a positive integer power.
+- **term** — coefficient × product of varPowers.
+- **Poly** — list of terms in canonical form.
+
+## Canonicalization
+
+Every `Poly` is eagerly canonicalized on construction:
+- Terms sorted by signature.
+- Like terms merged.
+- Zero terms dropped.
+
+This is the backbone of the library. Equality is list equality
+on canonical form. Printing is deterministic. Two polynomials
+built via different construction paths compare equal if they
+simplify to the same normal form.
+
+## API surface
+
+- `Add`, `Mul`, `Sub`, `Neg` — ring operations
+- `Substitute(name, p)` — function composition (polynomial of
+  polynomial)
+- `Apply(vals)` — partial evaluation of named variables to ints
+  (may leave other variables symbolic)
+- `Eval(vals)` — fully evaluate, all variables must be supplied
+- `Variables()` — set of variable names used
+- `String()` — deterministic canonical form
+
+## Why big.Int
+
+Six-step composition can blow up coefficients well past int64.
+Hardcoded arithmetic caps in `compose.go` (MaxMonomials,
+MaxStepSeconds) catch the structural blow-up; big.Int catches
+the arithmetic blow-up. Together they mean the pipeline
+degrades gracefully instead of silently overflowing.
+
+## Pointers
+
+- Consumer: `stepper.claude`, `compose.claude`
+- Python reference: `~/showell_repos/virtual-machine/poly.py`
+- Narrative: `~/showell_repos/angry-gopher/showell/claude_writings/polynomials_of_polynomials.md`

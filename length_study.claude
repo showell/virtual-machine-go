@@ -1,0 +1,45 @@
+# length_study.go — CLEAN_INFRA
+
+Enumerates every program of length 1..6 and reports the minimum
+length needed to recognize each of the 16 possible languages
+over `{0, 1, 2, 3}`.
+
+## Status
+
+- **Label:** CLEAN_INFRA. Utility for empirical exploration of
+  the program space.
+
+## What it does
+
+For each length L in 1..6:
+- Enumerates all `4^L` programs.
+- For each program, runs `runProgram` on all four inputs and
+  records which subset of `{0, 1, 2, 3}` it accepts (the
+  "language," encoded as a 4-bit integer).
+- Tracks the first length at which each of the 16 possible
+  languages first appears.
+
+Final report:
+- Per-language minimum length + an example program.
+- The overall minimum program length that covers all 16
+  languages: the answer is 6.
+
+## Why 6
+
+Not a coincidence. Some languages (e.g., `{0, 3}`, the
+"extreme" language) need all six opcodes to express. Shorter
+programs can't reach these corners. The 6-step
+`decr, halve, zero, mod2, halve, zero` baseline program in the
+UI was chosen to exercise all four opcode types within the
+minimum that suffices for full coverage.
+
+## Currently the main entry point
+
+`main.go` calls `lengthStudy()`. Change `main` to call
+`Compose(...)` or `probe()` instead to exercise the other
+sides of the pipeline.
+
+## Pointers
+
+- Interpreter it invokes: `vm.claude`
+- Alternative entry: `compose.claude`
