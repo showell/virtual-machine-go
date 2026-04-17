@@ -2,48 +2,54 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator — register is the star</title>
+<title>VM Simulator — three effects</title>
 <style>
-  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 620px; color: #222; }
+  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1500px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
-  .subtitle { color: #666; margin: 0 0 1.5em 0; }
+  .subtitle { color: #666; margin: 0 0 2em 0; }
   code { background: #f4f4f4; padding: 0.1em 0.3em; border-radius: 3px; }
+
+  .panes { display: flex; gap: 1.5em; align-items: flex-start; }
+  .pane  { flex: 1 1 0; min-width: 0; }
+  .pane h2 {
+    font-size: 1em;
+    margin: 0 0 0.6em 0;
+    font-family: system-ui;
+    color: #333;
+  }
 
   .computer {
     border: 1px solid #999;
-    padding: 1.2em 1.4em;
+    padding: 1em 1.1em;
     background: #fcfcfc;
+    position: relative; /* for projectiles */
   }
   .computer.halted-rejected { background: #fdf1f2; border-color: #d97279; }
   .computer.accepted        { background: #edf7ee; border-color: #2e7d32; }
 
   .computer h3 { font-size: 1em; margin: 0 0 0.2em 0; font-family: ui-monospace, monospace; }
-  .input-tag { font-size: 0.85em; color: #666; font-family: ui-monospace, monospace; margin-bottom: 1em; display: block; }
+  .input-tag { font-size: 0.85em; color: #666; font-family: ui-monospace, monospace; margin-bottom: 0.8em; display: block; }
 
   .register-bay {
     display: flex;
     justify-content: center;
-    margin: 0.5em 0 1.5em 0;
+    margin: 0.4em 0 1em 0;
+    position: relative;
   }
-  .register {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.3em;
-  }
+  .register { display: flex; flex-direction: column; align-items: center; gap: 0.2em; }
   .register-label {
-    font-size: 0.72em;
+    font-size: 0.7em;
     text-transform: uppercase;
     letter-spacing: 0.15em;
     color: #666;
   }
   .register-display {
     font-family: ui-monospace, monospace;
-    font-size: 3.4em;
+    font-size: 3em;
     font-weight: bold;
     line-height: 1;
-    padding: 0.25em 0.5em;
-    min-width: 2.2em;
+    padding: 0.2em 0.4em;
+    min-width: 2em;
     text-align: center;
     background: #111;
     color: #ffd666;
@@ -58,44 +64,90 @@
     background: #ca8a04;
   }
 
+  /* Pane A — flying op label */
+  .projectile {
+    position: absolute;
+    font-family: ui-monospace, monospace;
+    font-size: 1em;
+    font-weight: bold;
+    padding: 0.3em 0.6em;
+    background: #fff3bf;
+    border: 2px solid #ff8c00;
+    color: #a66200;
+    pointer-events: none;
+    z-index: 10;
+    transition: transform 320ms cubic-bezier(0.4, 1.6, 0.6, 1), opacity 320ms ease-out;
+    border-radius: 4px;
+  }
+
+  /* Pane B — register performs op */
+  .register-display.performing {
+    background: #ca8a04;
+    color: #fff;
+    font-size: 1.8em;
+    letter-spacing: 0.05em;
+  }
+
+  /* Pane C — signal beam */
+  .beam-svg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .beam {
+    stroke: #ff8c00;
+    stroke-width: 3;
+    fill: none;
+    stroke-linecap: round;
+    stroke-dasharray: 6 8;
+    animation: beam-flash 400ms ease-out forwards;
+  }
+  @keyframes beam-flash {
+    0%   { stroke-dashoffset: 0;   opacity: 1; }
+    100% { stroke-dashoffset: -48; opacity: 0; }
+  }
+
   .section-label {
-    font-size: 0.72em;
+    font-size: 0.7em;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: #666;
-    margin: 0.8em 0 0.3em 0;
+    margin: 0.7em 0 0.3em 0;
     display: flex;
-    gap: 0.8em;
+    gap: 0.6em;
   }
-  .section-label .a { min-width: 8em; padding-left: 2px; }
+  .section-label .a { min-width: 7em; padding-left: 2px; }
 
-  .program-grid { display: flex; flex-direction: column; gap: 0.3em; }
-  .row { display: flex; gap: 0.8em; align-items: stretch; }
+  .program-grid { display: flex; flex-direction: column; gap: 0.25em; }
+  .row { display: flex; gap: 0.6em; align-items: stretch; }
 
   .op {
     flex: 0 0 auto;
-    padding: 0.5em 0.8em;
+    padding: 0.45em 0.7em;
     font-family: ui-monospace, monospace;
-    font-size: 0.95em;
+    font-size: 0.9em;
     border: 1px solid #bbb;
     background: #f4f4f4;
     cursor: pointer;
     text-align: left;
-    min-width: 8em;
+    min-width: 7em;
+    position: relative;
   }
   .op:disabled { cursor: not-allowed; }
-  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.5em - 1px) calc(0.8em - 1px); }
+  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.45em - 1px) calc(0.7em - 1px); }
   .op.done    { background: #e5e5e5; color: #666; text-decoration: line-through; }
   .op .num    { color: #999; font-size: 0.85em; margin-right: 0.3em; }
 
   .slot {
     flex: 1 1 auto;
     font-family: ui-monospace, monospace;
-    font-size: 0.9em;
+    font-size: 0.85em;
     color: #444;
     background: #fafafa;
     border: 1px solid #ddd;
-    padding: 0.45em 0.6em;
+    padding: 0.4em 0.55em;
     min-height: 1em;
     display: flex;
     align-items: center;
@@ -108,33 +160,35 @@
 </head>
 <body>
 
-<h1>VM Simulator &mdash; one computer</h1>
+<h1>VM Simulator &mdash; three effects</h1>
 <p class="subtitle">
-  Program: <code>decr, halve, zero, mod2, halve, zero</code>, input 3. Click the highlighted instruction; watch the register.
+  Same computer, three different ways of showing the op <em>acting on</em> the register. Click around in each; tell me what you notice.
 </p>
 
-<div id="computer-root"></div>
-
-<div class="controls">
-  <button class="reset" onclick="reset()">Reset</button>
+<div class="panes">
+  <div class="pane">
+    <h2>Pane A</h2>
+    <div id="pane-A"></div>
+    <div class="controls"><button class="reset" onclick="resetA()">Reset</button></div>
+  </div>
+  <div class="pane">
+    <h2>Pane B</h2>
+    <div id="pane-B"></div>
+    <div class="controls"><button class="reset" onclick="resetB()">Reset</button></div>
+  </div>
+  <div class="pane">
+    <h2>Pane C</h2>
+    <div id="pane-C"></div>
+    <div class="controls"><button class="reset" onclick="resetC()">Reset</button></div>
+  </div>
 </div>
 
 <script>
 const PROGRAM = ["decr", "halve", "zero", "mod2", "halve", "zero"];
 const INITIAL_VALUE = 3;
 
-let computer, step;
-
-function reset() {
-  computer = {
-    input:    INITIAL_VALUE,
-    value:    INITIAL_VALUE,
-    halted:   false,
-    accepted: false,
-    steps:    [],
-  };
-  step = 0;
-  render();
+function makeComputer() {
+  return { input: INITIAL_VALUE, value: INITIAL_VALUE, halted: false, accepted: false, steps: [] };
 }
 
 function applyOp(c, op) {
@@ -148,33 +202,20 @@ function applyOp(c, op) {
   return { op, before, after: c.value, halted: c.halted, accepted: c.accepted };
 }
 
-function executeStep(i) {
-  if (i !== step || computer.halted) return;
-  const s = applyOp(computer, PROGRAM[i]);
-  computer.steps.push(s);
-  step = i + 1;
-  render(true);
-}
-
 function boxClass(c) {
   if (c.accepted) return "computer accepted";
   if (c.halted)   return "computer halted-rejected";
   return "computer";
 }
 
-function render(pulseRegister = false) {
-  const root = document.getElementById("computer-root");
-  root.innerHTML = "";
-  const c = computer;
-  const done = c.halted;
-
+function buildBaseBox(c, step, paneId, onClick, extraSetup) {
   const box = document.createElement("div");
   box.className = boxClass(c);
+
   box.innerHTML =
     `<h3>Computer</h3>` +
     `<span class="input-tag">input: ${c.input}</span>`;
 
-  // register display — the star
   const bay = document.createElement("div");
   bay.className = "register-bay";
   const reg = document.createElement("div");
@@ -184,14 +225,13 @@ function render(pulseRegister = false) {
   regLabel.textContent = "register";
   const regDisp = document.createElement("div");
   regDisp.className = "register-display";
-  regDisp.id = "register-display";
+  regDisp.id = paneId + "-reg";
   regDisp.textContent = c.value;
   reg.appendChild(regLabel);
   reg.appendChild(regDisp);
   bay.appendChild(reg);
   box.appendChild(bay);
 
-  // column labels
   const header = document.createElement("div");
   header.className = "section-label";
   header.innerHTML = `<span class="a">Program</span><span>Transcript</span>`;
@@ -199,7 +239,7 @@ function render(pulseRegister = false) {
 
   const grid = document.createElement("div");
   grid.className = "program-grid";
-
+  const done = c.halted;
   PROGRAM.forEach((op, i) => {
     const row = document.createElement("div");
     row.className = "row";
@@ -210,7 +250,7 @@ function render(pulseRegister = false) {
     else if (i === step && !done) cls += " current";
     b.className = cls;
     b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
-    b.onclick = () => executeStep(i);
+    b.onclick = (e) => onClick(i, b);
     b.disabled = (i !== step) || done;
     row.appendChild(b);
 
@@ -226,24 +266,152 @@ function render(pulseRegister = false) {
       slot.textContent = "—";
     }
     row.appendChild(slot);
-
     grid.appendChild(row);
   });
-
   box.appendChild(grid);
-  root.appendChild(box);
 
-  if (pulseRegister) {
-    const d = document.getElementById("register-display");
-    // force reflow to allow transition to re-trigger
+  if (extraSetup) extraSetup(box);
+  return box;
+}
+
+// ===== Pane A — flying op label =====
+let stateA, stepA;
+function resetA() { stateA = makeComputer(); stepA = 0; renderA(); }
+function renderA(pulse) {
+  const root = document.getElementById("pane-A");
+  root.innerHTML = "";
+  const box = buildBaseBox(stateA, stepA, "A", executeA);
+  root.appendChild(box);
+  if (pulse) {
+    const d = document.getElementById("A-reg");
     requestAnimationFrame(() => {
       d.classList.add("pulse");
       setTimeout(() => d.classList.remove("pulse"), 180);
     });
   }
 }
+function executeA(i, btn) {
+  if (i !== stepA || stateA.halted) return;
+  // Fly a label from button to register, THEN apply op + render.
+  const box = btn.closest(".computer");
+  const boxRect = box.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const reg = document.getElementById("A-reg");
+  const regRect = reg.getBoundingClientRect();
 
-reset();
+  const proj = document.createElement("div");
+  proj.className = "projectile";
+  proj.textContent = PROGRAM[i];
+  proj.style.left = (btnRect.left - boxRect.left) + "px";
+  proj.style.top  = (btnRect.top - boxRect.top) + "px";
+  box.appendChild(proj);
+
+  const dx = (regRect.left + regRect.width / 2) - (btnRect.left + proj.offsetWidth / 2);
+  const dy = (regRect.top + regRect.height / 2) - (btnRect.top + proj.offsetHeight / 2);
+
+  requestAnimationFrame(() => {
+    proj.style.transform = `translate(${dx}px, ${dy}px) scale(0.4)`;
+    proj.style.opacity = "0";
+  });
+
+  setTimeout(() => {
+    proj.remove();
+    const s = applyOp(stateA, PROGRAM[i]);
+    stateA.steps.push(s);
+    stepA = i + 1;
+    renderA(true);
+  }, 320);
+}
+
+// ===== Pane B — register performs op =====
+let stateB, stepB;
+function resetB() { stateB = makeComputer(); stepB = 0; renderB(); }
+function renderB(pulse) {
+  const root = document.getElementById("pane-B");
+  root.innerHTML = "";
+  const box = buildBaseBox(stateB, stepB, "B", executeB);
+  root.appendChild(box);
+  if (pulse) {
+    const d = document.getElementById("B-reg");
+    requestAnimationFrame(() => {
+      d.classList.add("pulse");
+      setTimeout(() => d.classList.remove("pulse"), 180);
+    });
+  }
+}
+function executeB(i, btn) {
+  if (i !== stepB || stateB.halted) return;
+  const reg = document.getElementById("B-reg");
+  const finalValueAndState = () => {
+    const s = applyOp(stateB, PROGRAM[i]);
+    stateB.steps.push(s);
+    stepB = i + 1;
+    renderB(true);
+  };
+  // Briefly show op name on the register, then resolve.
+  reg.classList.add("performing");
+  reg.textContent = PROGRAM[i].toUpperCase();
+  setTimeout(() => {
+    reg.classList.remove("performing");
+    finalValueAndState();
+  }, 350);
+}
+
+// ===== Pane C — signal beam =====
+let stateC, stepC;
+function resetC() { stateC = makeComputer(); stepC = 0; renderC(); }
+function renderC(pulse) {
+  const root = document.getElementById("pane-C");
+  root.innerHTML = "";
+  const box = buildBaseBox(stateC, stepC, "C", executeC, (b) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "beam-svg");
+    svg.id = "C-svg";
+    b.appendChild(svg);
+  });
+  root.appendChild(box);
+  if (pulse) {
+    const d = document.getElementById("C-reg");
+    requestAnimationFrame(() => {
+      d.classList.add("pulse");
+      setTimeout(() => d.classList.remove("pulse"), 180);
+    });
+  }
+}
+function executeC(i, btn) {
+  if (i !== stepC || stateC.halted) return;
+  const box = btn.closest(".computer");
+  const svg = document.getElementById("C-svg");
+  const boxRect = box.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const reg = document.getElementById("C-reg");
+  const regRect = reg.getBoundingClientRect();
+
+  const x1 = (btnRect.right - boxRect.left);
+  const y1 = (btnRect.top + btnRect.height / 2 - boxRect.top);
+  const x2 = (regRect.left + regRect.width / 2 - boxRect.left);
+  const y2 = (regRect.bottom - boxRect.top);
+  const mx = (x1 + x2) / 2;
+  const my = Math.min(y1, y2) - 30;
+
+  svg.setAttribute("viewBox", `0 0 ${boxRect.width} ${boxRect.height}`);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`);
+  path.setAttribute("class", "beam");
+  svg.appendChild(path);
+  setTimeout(() => path.remove(), 500);
+
+  setTimeout(() => {
+    const s = applyOp(stateC, PROGRAM[i]);
+    stateC.steps.push(s);
+    stepC = i + 1;
+    renderC(true);
+  }, 200);
+}
+
+resetA();
+resetB();
+resetC();
 </script>
 
 </body>
