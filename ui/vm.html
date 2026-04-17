@@ -2,103 +2,110 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator — 4 registers in parallel</title>
+<title>VM Simulator — four computers</title>
 <style>
-  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 960px; color: #222; }
-  .panes { display: flex; gap: 2em; align-items: flex-start; }
-  .left-pane  { flex: 0 0 auto; }
-  .right-pane { flex: 1 1 auto; }
+  body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1400px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
   .subtitle { color: #666; margin: 0 0 1.5em 0; }
   code { background: #f4f4f4; padding: 0.1em 0.3em; border-radius: 3px; }
 
-  table.registers { border-collapse: collapse; margin-bottom: 1.5em; }
-  table.registers th, table.registers td {
-    border: 1px solid #999;
-    padding: 0.5em 1em;
-    font-family: ui-monospace, monospace;
-    font-size: 1.1em;
-    text-align: center;
-    min-width: 90px;
-    vertical-align: top;
-  }
-  table.registers td.transcript {
-    text-align: left;
-    font-size: 0.9em;
-    white-space: pre;
-    line-height: 1.4;
-    color: #444;
+  .computers { display: flex; gap: 1em; align-items: flex-start; flex-wrap: nowrap; }
+  .computer {
+    flex: 1 1 0;
     min-width: 220px;
+    border: 1px solid #999;
+    padding: 0.8em;
+    background: #fcfcfc;
   }
-  table.registers th {
-    font-family: system-ui, sans-serif;
+  .computer.halted-rejected { background: #fdf1f2; border-color: #d97279; }
+  .computer.accepted        { background: #edf7ee; border-color: #2e7d32; }
+
+  .computer h2 {
+    font-size: 1em;
+    margin: 0 0 0.2em 0;
+    font-family: ui-monospace, monospace;
+  }
+  .input-tag {
     font-size: 0.8em;
+    color: #666;
+    font-family: ui-monospace, monospace;
+    margin-bottom: 0.6em;
+    display: block;
+  }
+
+  .state { margin-bottom: 0.8em; font-family: ui-monospace, monospace; font-size: 0.95em; }
+  .state div { padding: 0.2em 0; }
+  .state .label { display: inline-block; width: 5.5em; color: #666; }
+  .state .v { font-weight: bold; }
+  .state .v.halted  { color: #d97706; }
+  .state .v.accepted{ color: #2e7d32; }
+
+  .section-label {
+    font-size: 0.75em;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: #666;
-    background: #fafafa;
-    font-weight: normal;
+    margin: 0.6em 0 0.3em 0;
   }
-  table.registers td.name  { font-weight: bold; background: #fafafa; }
-  td.halted-true   { background: #ffe4b5; }
-  td.accepted-true { background: #c8e6c9; }
-  td.rejected      { background: #f8d7da; }
 
-  .program { margin: 0 0 1em 0; display: flex; flex-direction: column; gap: 0.4em; }
+  .program { display: flex; flex-direction: column; gap: 0.25em; }
   .op {
-    padding: 0.6em 1em;
+    padding: 0.4em 0.6em;
     font-family: ui-monospace, monospace;
-    font-size: 1em;
-    border: 1px solid #999;
+    font-size: 0.95em;
+    border: 1px solid #bbb;
     background: #f4f4f4;
     cursor: pointer;
-    min-width: 140px;
     text-align: left;
   }
-  .op:disabled { cursor: not-allowed; opacity: 0.5; }
-  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.6em - 1px) calc(1em - 1px); }
-  .op.done    { background: #e0e0e0; color: #666; text-decoration: line-through; }
-  .op .num    { color: #999; font-size: 0.8em; margin-right: 0.4em; }
+  .op:disabled { cursor: not-allowed; opacity: 0.6; }
+  .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.4em - 1px) calc(0.6em - 1px); }
+  .op.done    { background: #e5e5e5; color: #666; text-decoration: line-through; }
+  .op .num    { color: #999; font-size: 0.85em; margin-right: 0.3em; }
 
-  button.reset { margin-top: 0.5em; padding: 0.5em 1.2em; cursor: pointer; }
+  .transcript {
+    font-family: ui-monospace, monospace;
+    font-size: 0.85em;
+    white-space: pre;
+    color: #444;
+    background: #fafafa;
+    border: 1px solid #ddd;
+    padding: 0.4em 0.6em;
+    min-height: 2em;
+  }
+
+  .controls { margin-top: 1em; }
+  button.reset { padding: 0.5em 1.2em; cursor: pointer; }
 </style>
 </head>
 <body>
 
-<h1>Virtual Machine Simulator &mdash; 4 registers in parallel</h1>
+<h1>VM Simulator &mdash; four computers, same program</h1>
 <p class="subtitle">
-  Canned program: <code>decr, halve, zero, mod2, halve, zero</code>.
-  Four registers R0&hellip;R3 start with values 0, 1, 2, 3 and run the program in lockstep.
-  Click the highlighted instruction to advance all four by one step.
+  Four independent computers, each with its own copy of the program
+  <code>decr, halve, zero, mod2, halve, zero</code>. Initial inputs 0, 1, 2, 3.
+  Clicking the highlighted instruction in <em>any</em> computer advances all four in lockstep.
 </p>
 
-<div class="panes">
-  <div class="left-pane">
-    <div class="program" id="program"></div>
-    <button class="reset" onclick="reset()">Reset</button>
-  </div>
-  <div class="right-pane">
-    <table class="registers" id="registers">
-      <thead>
-        <tr><th>register</th><th>value</th><th>halted</th><th>accepted</th><th>transcript</th></tr>
-      </thead>
-      <tbody id="regBody"></tbody>
-    </table>
-  </div>
+<div class="computers" id="computers"></div>
+
+<div class="controls">
+  <button class="reset" onclick="reset()">Reset</button>
 </div>
 
 <script>
 const PROGRAM = ["decr", "halve", "zero", "mod2", "halve", "zero"];
 const INITIAL_VALUES = [0, 1, 2, 3];
 
-let registers, step;
+let computers, step;
 
 function reset() {
-  registers = INITIAL_VALUES.map((n, i) => ({
-    name: "R" + i,
-    value: n,
-    halted: false,
-    accepted: false,
+  computers = INITIAL_VALUES.map((n, i) => ({
+    name:      "Computer " + i,
+    input:     n,
+    value:     n,
+    halted:    false,
+    accepted:  false,
     transcript: [],
   }));
   step = 0;
@@ -106,71 +113,103 @@ function reset() {
 }
 
 function allHalted() {
-  return registers.every(r => r.halted);
+  return computers.every(c => c.halted);
 }
 
-function applyOp(r, op) {
+function applyOp(c, op) {
   switch (op) {
-    case "halve": r.value = Math.floor(r.value / 2); break;
-    case "zero":  if (r.value === 0) { r.halted = true; r.accepted = true; } break;
-    case "decr":  if (r.value === 0) { r.halted = true; } else { r.value--; } break;
-    case "mod2":  r.value = r.value % 2; break;
+    case "halve": c.value = Math.floor(c.value / 2); break;
+    case "zero":  if (c.value === 0) { c.halted = true; c.accepted = true; } break;
+    case "decr":  if (c.value === 0) { c.halted = true; } else { c.value--; } break;
+    case "mod2":  c.value = c.value % 2; break;
   }
 }
 
 function executeStep(i) {
   if (i !== step || allHalted()) return;
   const op = PROGRAM[i];
-  for (const r of registers) {
-    if (r.halted) continue;
-    const valueBefore = r.value;
-    applyOp(r, op);
+  for (const c of computers) {
+    if (c.halted) continue;
+    const before = c.value;
+    applyOp(c, op);
     const stepNum = String(i + 1);
     const opPad = op.padEnd(6);
-    let line = `${stepNum}  ${opPad}  ${valueBefore}\u2192${r.value}`;
-    if (r.halted) line += r.accepted ? "  ACCEPTED" : "  rejected";
-    r.transcript.push(line);
+    let line = `${stepNum}  ${opPad}  ${before}\u2192${c.value}`;
+    if (c.halted) line += c.accepted ? "  ACCEPTED" : "  rejected";
+    c.transcript.push(line);
   }
   step = i + 1;
   render();
 }
 
-function classForReg(r) {
-  if (r.accepted) return "accepted-true";
-  if (r.halted)   return "rejected";
-  return "";
+function boxClass(c) {
+  if (c.accepted) return "computer accepted";
+  if (c.halted)   return "computer halted-rejected";
+  return "computer";
 }
 
 function render() {
-  const body = document.getElementById("regBody");
-  body.innerHTML = "";
-  for (const r of registers) {
-    const tr = document.createElement("tr");
-    const haltedCls   = r.halted   ? " halted-true"   : "";
-    const acceptedCls = r.accepted ? " accepted-true" : (r.halted ? " rejected" : "");
-    const transcriptText = r.transcript.length ? r.transcript.join("\n") : "(no steps yet)";
-    tr.innerHTML =
-      `<td class="name">${r.name}</td>` +
-      `<td>${r.value}</td>` +
-      `<td class="${haltedCls.trim()}">${r.halted}</td>` +
-      `<td class="${acceptedCls.trim()}">${r.accepted}</td>` +
-      `<td class="transcript">${transcriptText}</td>`;
-    body.appendChild(tr);
-  }
-
-  const pdiv = document.getElementById("program");
-  pdiv.innerHTML = "";
+  const root = document.getElementById("computers");
+  root.innerHTML = "";
   const done = allHalted();
-  PROGRAM.forEach((op, i) => {
-    const b = document.createElement("button");
-    let cls = "op";
-    if (i < step) cls += " done";
-    else if (i === step && !done) cls += " current";
-    b.className = cls;
-    b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
-    b.onclick = () => executeStep(i);
-    b.disabled = (i !== step) || done;
-    pdiv.appendChild(b);
+
+  computers.forEach((c, ci) => {
+    const box = document.createElement("div");
+    box.className = boxClass(c);
+
+    // header
+    const h = document.createElement("h2");
+    h.textContent = c.name;
+    box.appendChild(h);
+
+    const input = document.createElement("span");
+    input.className = "input-tag";
+    input.textContent = "input: " + c.input;
+    box.appendChild(input);
+
+    // state rows
+    const state = document.createElement("div");
+    state.className = "state";
+    state.innerHTML =
+      `<div><span class="label">value:</span>    <span class="v">${c.value}</span></div>` +
+      `<div><span class="label">halted:</span>   <span class="v ${c.halted ? "halted" : ""}">${c.halted}</span></div>` +
+      `<div><span class="label">accepted:</span> <span class="v ${c.accepted ? "accepted" : ""}">${c.accepted}</span></div>`;
+    box.appendChild(state);
+
+    // program label
+    const pl = document.createElement("div");
+    pl.className = "section-label";
+    pl.textContent = "Program";
+    box.appendChild(pl);
+
+    // program buttons
+    const prog = document.createElement("div");
+    prog.className = "program";
+    PROGRAM.forEach((op, i) => {
+      const b = document.createElement("button");
+      let cls = "op";
+      if (i < step) cls += " done";
+      else if (i === step && !done) cls += " current";
+      b.className = cls;
+      b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
+      b.onclick = () => executeStep(i);
+      b.disabled = (i !== step) || done;
+      prog.appendChild(b);
+    });
+    box.appendChild(prog);
+
+    // transcript label
+    const tl = document.createElement("div");
+    tl.className = "section-label";
+    tl.textContent = "Transcript";
+    box.appendChild(tl);
+
+    const tr = document.createElement("div");
+    tr.className = "transcript";
+    tr.textContent = c.transcript.length ? c.transcript.join("\n") : "(no steps yet)";
+    box.appendChild(tr);
+
+    root.appendChild(box);
   });
 }
 
