@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM Simulator — vote on bridge design</title>
+<title>VM Simulator — two variants</title>
 <style>
   body { font-family: system-ui, sans-serif; padding: 2em; max-width: 1200px; color: #222; }
   h1 { font-size: 1.4em; margin-bottom: 0.2em; }
@@ -13,16 +13,9 @@
   .variant { flex: 1 1 0; }
   .variant h2 {
     font-size: 1em;
-    margin: 0 0 0.2em 0;
+    margin: 0 0 0.8em 0;
     font-family: system-ui;
     color: #333;
-  }
-  .variant .tag {
-    display: block;
-    font-size: 0.8em;
-    color: #666;
-    margin-bottom: 1em;
-    line-height: 1.4;
   }
 
   .computer {
@@ -51,8 +44,17 @@
     margin: 0.8em 0 0.3em 0;
   }
 
-  /* Shared op button styling */
+  .program-grid { display: flex; flex-direction: column; gap: 0.3em; }
+  .row {
+    display: flex;
+    gap: 0.8em;
+    align-items: stretch;
+    padding: 2px;
+    border: 2px solid transparent;
+    border-radius: 4px;
+  }
   .op {
+    flex: 0 0 auto;
     padding: 0.5em 0.8em;
     font-family: ui-monospace, monospace;
     font-size: 0.95em;
@@ -60,43 +62,47 @@
     background: #f4f4f4;
     cursor: pointer;
     text-align: left;
+    min-width: 8em;
   }
   .op:disabled { cursor: not-allowed; }
   .op.current { background: #fff3bf; border: 2px solid #ff8c00; font-weight: bold; padding: calc(0.5em - 1px) calc(0.8em - 1px); }
-  .op.done    { background: #e5e5e5; color: #666; }
+  .op.done    { background: #e5e5e5; color: #666; text-decoration: line-through; }
+  .op .num    { color: #999; font-size: 0.85em; margin-right: 0.3em; }
 
-  .op .num   { color: #999; font-size: 0.85em; margin-right: 0.3em; }
-  .op .name  { display: inline-block; min-width: 4em; }
-  .op .delta { color: #333; font-weight: normal; margin-left: 0.6em; }
-  .op.done .name { text-decoration: line-through; }
-
-  /* --- Design A: single column, buttons morph --- */
-  .program-A { display: flex; flex-direction: column; gap: 0.3em; }
-
-  /* --- Design B: two-column, row-aligned --- */
-  .program-B {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.3em 0.8em;
-    align-items: center;
-  }
-  .program-B .slot {
+  .slot {
+    flex: 1 1 auto;
     font-family: ui-monospace, monospace;
     font-size: 0.9em;
     color: #444;
     background: #fafafa;
     border: 1px solid #ddd;
-    padding: 0.3em 0.6em;
+    padding: 0.45em 0.6em;
     min-height: 1em;
+    display: flex;
+    align-items: center;
   }
-  .program-B .slot.pending { color: #bbb; background: #fff; border-style: dashed; }
-  .program-B .col-label {
+  .slot.pending { color: #bbb; background: #fff; border-style: dashed; }
+
+  .row.current-v2 {
+    background: #fff8dc;
+    border-color: #ff8c00;
+  }
+  .row.current-v2 .slot.pending {
+    background: #fff3bf;
+    color: #a66200;
+    border-color: #ff8c00;
+  }
+
+  .col-label {
     font-size: 0.72em;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: #666;
-    padding: 0.3em 0.6em;
+    padding: 0.15em 0;
+    display: flex;
+    gap: 0.8em;
   }
+  .col-label .a { min-width: 8em; padding-left: 2px; }
 
   .controls { margin-top: 1em; }
   button.reset { padding: 0.4em 1em; cursor: pointer; font-size: 0.9em; }
@@ -104,31 +110,22 @@
 </head>
 <body>
 
-<h1>Bridge design &mdash; vote on one</h1>
+<h1>VM Simulator &mdash; two variants</h1>
 <p class="subtitle">
-  Single computer, program <code>decr, halve, zero, mod2, halve, zero</code>, input 3. Two UIs side-by-side;
-  each is independently interactive. The question: which bridges click-to-effect more clearly?
+  Same computer, same program, same input. Two variants below. Click around and tell me what you notice.
 </p>
 
 <div class="voting">
   <div class="variant">
-    <h2>Design A &mdash; button extends in place</h2>
-    <span class="tag">
-      After clicking a step, that row shows the delta inline (button text extends with <code>before&rarr;after</code>).
-      The program list <em>becomes</em> the transcript. No separate transcript section — zero spatial distance between cause and effect.
-    </span>
-    <div id="variant-A"></div>
-    <div class="controls"><button class="reset" onclick="resetA()">Reset A</button></div>
+    <h2>Variant 1</h2>
+    <div id="variant-1"></div>
+    <div class="controls"><button class="reset" onclick="reset1()">Reset</button></div>
   </div>
 
   <div class="variant">
-    <h2>Design B &mdash; aligned two-column grid</h2>
-    <span class="tag">
-      Buttons on the left, transcript slots on the right, strictly row-aligned. Click row N&rsquo;s button, the slot immediately
-      beside it fills in. Horizontal adjacency provides the bridge; the program and transcript stay visually distinct but linked by row.
-    </span>
-    <div id="variant-B"></div>
-    <div class="controls"><button class="reset" onclick="resetB()">Reset B</button></div>
+    <h2>Variant 2</h2>
+    <div id="variant-2"></div>
+    <div class="controls"><button class="reset" onclick="reset2()">Reset</button></div>
   </div>
 </div>
 
@@ -138,11 +135,11 @@ const INITIAL_VALUE = 3;
 
 function makeComputer() {
   return {
-    input:     INITIAL_VALUE,
-    value:     INITIAL_VALUE,
-    halted:    false,
-    accepted:  false,
-    steps:     [],   // { op, before, after, halted, accepted } per executed step
+    input:    INITIAL_VALUE,
+    value:    INITIAL_VALUE,
+    halted:   false,
+    accepted: false,
+    steps:    [],
   };
 }
 
@@ -169,106 +166,34 @@ function stateBlock(c) {
          `<div><span class="label">accepted:</span> <span class="v ${c.accepted ? "accepted" : ""}">${c.accepted}</span></div>`;
 }
 
-// ---------- Design A ----------
-let stateA, stepA;
-function resetA() { stateA = makeComputer(); stepA = 0; renderA(); }
-function executeA(i) {
-  if (i !== stepA || stateA.halted) return;
-  const s = applyOp(stateA, PROGRAM[i]);
-  stateA.steps.push(s);
-  stepA = i + 1;
-  renderA();
-}
-function renderA() {
-  const root = document.getElementById("variant-A");
-  const c = stateA;
+// --- shared render of the program grid ---
+function renderGrid(c, step, rowClassForCurrent, onClick) {
   const done = c.halted;
-  root.innerHTML = "";
-
-  const box = document.createElement("div");
-  box.className = boxClass(c);
-  box.innerHTML =
-    `<h3>Computer</h3>` +
-    `<span class="input-tag">input: ${c.input}</span>` +
-    `<div class="state">${stateBlock(c)}</div>` +
-    `<div class="section-label">Program</div>`;
-
-  const prog = document.createElement("div");
-  prog.className = "program-A";
-
-  PROGRAM.forEach((op, i) => {
-    const b = document.createElement("button");
-    let cls = "op";
-    if (i < stepA) cls += " done";
-    else if (i === stepA && !done) cls += " current";
-    b.className = cls;
-
-    const numSpan   = `<span class="num">${i + 1}.</span>`;
-    const nameSpan  = `<span class="name">${op}</span>`;
-    let deltaSpan   = "";
-    if (i < stepA) {
-      const s = c.steps[i];
-      let tag = "";
-      if (s.halted) tag = s.accepted ? "  ACCEPTED" : "  rejected";
-      deltaSpan = `<span class="delta">${s.before}\u2192${s.after}${tag}</span>`;
-    }
-
-    b.innerHTML = numSpan + nameSpan + deltaSpan;
-    b.onclick = () => executeA(i);
-    b.disabled = (i !== stepA) || done;
-    prog.appendChild(b);
-  });
-
-  box.appendChild(prog);
-  root.appendChild(box);
-}
-
-// ---------- Design B ----------
-let stateB, stepB;
-function resetB() { stateB = makeComputer(); stepB = 0; renderB(); }
-function executeB(i) {
-  if (i !== stepB || stateB.halted) return;
-  const s = applyOp(stateB, PROGRAM[i]);
-  stateB.steps.push(s);
-  stepB = i + 1;
-  renderB();
-}
-function renderB() {
-  const root = document.getElementById("variant-B");
-  const c = stateB;
-  const done = c.halted;
-  root.innerHTML = "";
-
-  const box = document.createElement("div");
-  box.className = boxClass(c);
-  box.innerHTML =
-    `<h3>Computer</h3>` +
-    `<span class="input-tag">input: ${c.input}</span>` +
-    `<div class="state">${stateBlock(c)}</div>`;
-
-  // Grid: button | slot
   const grid = document.createElement("div");
-  grid.className = "program-B";
+  grid.className = "program-grid";
 
-  // column labels
-  const lh1 = document.createElement("div"); lh1.className = "col-label"; lh1.textContent = "Program";
-  const lh2 = document.createElement("div"); lh2.className = "col-label"; lh2.textContent = "Transcript";
-  grid.appendChild(lh1);
-  grid.appendChild(lh2);
+  const header = document.createElement("div");
+  header.className = "col-label";
+  header.innerHTML = `<span class="a">Program</span><span>Transcript</span>`;
+  grid.appendChild(header);
 
   PROGRAM.forEach((op, i) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    if (i === step && !done) row.classList.add(rowClassForCurrent);
+
     const b = document.createElement("button");
     let cls = "op";
-    if (i < stepB) cls += " done";
-    else if (i === stepB && !done) cls += " current";
+    if (i < step) cls += " done";
+    else if (i === step && !done) cls += " current";
     b.className = cls;
-    b.innerHTML = `<span class="num">${i + 1}.</span><span class="name">${op}</span>`;
-    b.onclick = () => executeB(i);
-    b.disabled = (i !== stepB) || done;
-    grid.appendChild(b);
+    b.innerHTML = `<span class="num">${i + 1}.</span>${op}`;
+    b.onclick = () => onClick(i);
+    b.disabled = (i !== step) || done;
+    row.appendChild(b);
 
     const slot = document.createElement("div");
-    if (i < stepB) {
+    if (i < step) {
       const s = c.steps[i];
       let tag = "";
       if (s.halted) tag = s.accepted ? "  ACCEPTED" : "  rejected";
@@ -278,15 +203,61 @@ function renderB() {
       slot.className = "slot pending";
       slot.textContent = "—";
     }
-    grid.appendChild(slot);
+    row.appendChild(slot);
+
+    grid.appendChild(row);
   });
 
-  box.appendChild(grid);
+  return grid;
+}
+
+// ---------- Variant 1 ----------
+let state1, step1;
+function reset1() { state1 = makeComputer(); step1 = 0; render1(); }
+function execute1(i) {
+  if (i !== step1 || state1.halted) return;
+  const s = applyOp(state1, PROGRAM[i]);
+  state1.steps.push(s);
+  step1 = i + 1;
+  render1();
+}
+function render1() {
+  const root = document.getElementById("variant-1");
+  root.innerHTML = "";
+  const box = document.createElement("div");
+  box.className = boxClass(state1);
+  box.innerHTML =
+    `<h3>Computer</h3>` +
+    `<span class="input-tag">input: ${state1.input}</span>`;
+  box.appendChild(renderGrid(state1, step1, "none", execute1));
   root.appendChild(box);
 }
 
-resetA();
-resetB();
+// ---------- Variant 2 ----------
+let state2, step2;
+function reset2() { state2 = makeComputer(); step2 = 0; render2(); }
+function execute2(i) {
+  if (i !== step2 || state2.halted) return;
+  const s = applyOp(state2, PROGRAM[i]);
+  state2.steps.push(s);
+  step2 = i + 1;
+  render2();
+}
+function render2() {
+  const root = document.getElementById("variant-2");
+  root.innerHTML = "";
+  const box = document.createElement("div");
+  box.className = boxClass(state2);
+  box.innerHTML =
+    `<h3>Computer</h3>` +
+    `<span class="input-tag">input: ${state2.input}</span>` +
+    `<div class="state">${stateBlock(state2)}</div>`;
+  box.appendChild(renderGrid(state2, step2, "current-v2", execute2));
+  root.appendChild(box);
+}
+
+reset1();
+reset2();
 </script>
 
 </body>
