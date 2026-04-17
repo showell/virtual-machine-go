@@ -17,7 +17,7 @@ The Go binary does not serve this; the file is served
 standalone via Python SimpleHTTPServer. WSL2 port-forwards
 localhost, so the URL works in a Windows browser.
 
-## Current design (milestone ui/05-single-pane-baseline)
+## Current design (milestone ui/06-color-pass)
 
 Vertical stack, top to bottom:
 
@@ -63,6 +63,7 @@ ui/02-dock-beside           041d2f0  op travels to register without overlap
 ui/03-tape-consumed         2dbbf86  Turing tape slides; history clips
 ui/04-transcript-between    d4a18e1  transcript between register and tape
 ui/05-single-pane-baseline  18413f6  winning design promoted from Pane C
+ui/06-color-pass            (pending) compaction + green button + slate register
 ```
 
 `git tag -n` shows the full annotated messages. Each tag
