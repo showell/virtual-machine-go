@@ -7,7 +7,11 @@ polynomial arithmetic. This is the pedagogical center of the repo.
 
 - **Label:** INTRICATE. Don't simplify mechanically; the structure
   is what makes the algebraization legible.
-- Faithful Go port of `~/showell_repos/virtual-machine/stepper.py`.
+- Go port of `~/showell_repos/virtual-machine/stepper.py`, with
+  the vm.go rename `nada → halve` carried through: op=0 now
+  halves AX (2→1, 3→1, 0→0, 1→0) rather than no-op'ing. A
+  separate halt-freeze branch carries AX unchanged when halted,
+  independent of opcode.
 
 ## The algebraization trick
 
@@ -49,9 +53,12 @@ the numeric-eval mode.
 
 - All input polynomials must evaluate to 0 or 1 for the output
   to be 0 or 1. This is the algebraization contract.
-- Once `halted` is 1, `runsPass` absorbs the carry-through; no
-  other opcode fires. This keeps the "halted states propagate"
-  semantics intact.
+- Once `halted` is 1, the freeze branch (`freeze_n = is_n *
+  halted`) carries AX unchanged regardless of the opcode. The
+  four opcode branches (`runsHalve`, `runsCheck`, `runsDecr`,
+  `runsMod2`) each gate on `boolNot(halted)`, so at most one
+  branch is live per step: either freeze-if-halted, or exactly
+  one active opcode branch.
 
 ## Enumerate-and-bridge
 

@@ -106,7 +106,18 @@ func Compose(program []string, verbose bool) ([4]Poly, bool) {
 			state[0], state[1], state[2], state[3],
 			Constant(opHb), Constant(opLb),
 		)
-		newState := [4]Poly{nextHb, nextLb, nextHalted, nextAccepted}
+		// Reduce h0, l0 powers back to first power after each
+		// step. Both are {0,1}-valued, so x^k = x preserves
+		// every value the polynomial takes on the boolean domain.
+		// Without this, degrees and coefficients balloon
+		// super-exponentially.
+		boolVars := map[string]struct{}{"h0": {}, "l0": {}}
+		newState := [4]Poly{
+			nextHb.ReduceBooleans(boolVars),
+			nextLb.ReduceBooleans(boolVars),
+			nextHalted.ReduceBooleans(boolVars),
+			nextAccepted.ReduceBooleans(boolVars),
+		}
 
 		for k, p := range newState {
 			s := computeStats(p)

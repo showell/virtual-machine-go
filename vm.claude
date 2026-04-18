@@ -27,18 +27,31 @@ opcodes are skipped.
 ## Notable divergence from the Python original
 
 Python had `nada` (no-op) as opcode 0. Go has `halve` (integer
-divide by 2). This was a deliberate pedagogical change — `halve`
-makes the UI walk-throughs more interesting because it actually
-mutates AX in a non-trivial way.
+divide by 2). A deliberate pedagogical change — `halve` makes
+the UI walk-throughs more interesting because it actually
+mutates AX in a non-trivial way. Side effect on the language
+study: minimum program length to cover all 16 languages dropped
+from 6 (nada era) to 5 (halve era). See length_study.claude.
 
-## Enumerate-and-bridge
+## Enumerate-and-bridge (three-way)
 
-This file is one half of the bridge. The symbolic side is
-`stepper.go` + `compose.go`. They must agree on every
-(input, program) pair — see `Verify()` in compose.go.
+This file is one leg of a three-way bridge:
+
+- **Imperative (this file):** `runProgram` — Go switch statement.
+- **Per-step polynomial eval:** `step_eval.go`'s `RunStepByStep`
+  calls the master step polynomial once per opcode, numerically.
+- **Full symbolic composition:** `compose.go`'s `Compose` threads
+  polynomial state through N steps with `ReduceBooleans` applied
+  after each step to keep degree bounded; yields one polynomial
+  in `(h0, l0)` that encodes the entire program.
+
+All three must agree on every (input, program) pair — enforced by
+`Verify` (composed form) and `VerifyStepByStep` (per-step form),
+both comparing against `runProgram`.
 
 ## Pointers
 
-- Paired symbolic version: `stepper.claude`, `compose.claude`
+- Paired symbolic version: `stepper.claude`, `compose.claude`,
+  `step_eval.claude`
 - Tutorial UI: `ui/vm.html`, `ui/tutorial.html`
 - Narrative: `~/showell_repos/angry-gopher/showell/claude_writings/cook_levin_in_miniature.md`

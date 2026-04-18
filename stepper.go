@@ -30,57 +30,83 @@ func StepPolynomials() (Poly, Poly, Poly, Poly) {
 // the master step polynomial. When called with state polynomials
 // in (h0, l0), it produces the next state polynomials directly —
 // no variable substitution pass required.
+//
+// Opcode encoding (must agree with vm.go):
+//
+//	op = 0 (halve): AX ← AX/2
+//	op = 1 (zero):  AX=0 → halt+accept; else no-op
+//	op = 2 (decr):  AX=0 → halt (reject); else AX--
+//	op = 3 (mod2):  AX ← AX mod 2
+//
+// Halt semantics: once `halted` is 1, AX freezes — modeled via a
+// separate freeze branch that fires purely on `halted`, independent
+// of the opcode. Non-halted opcode branches (runsHalve/runsCheck/
+// runsDecr/runsMod2) gate on (not halted) so they don't double-fire.
 func ConstructPolynomials(hb, lb, halted, accepted, opHb, opLb Poly) (Poly, Poly, Poly, Poly) {
 	is3 := boolAnd(hb, lb)
 	is2 := boolAnd(hb, boolNot(lb))
 	is1 := boolAnd(boolNot(hb), lb)
 	is0 := boolAnd(boolNot(hb), boolNot(lb))
 
-	isPass := boolAnd(boolNot(opHb), boolNot(opLb))
+	isHalve := boolAnd(boolNot(opHb), boolNot(opLb))
 	isCheck := boolAnd(boolNot(opHb), opLb)
 	isDecr := boolAnd(opHb, boolNot(opLb))
 	isMod2 := boolAnd(opHb, opLb)
 
-	runsPass := boolOr(isPass, halted)
+	runsHalve := boolAnd(isHalve, boolNot(halted))
 	runsCheck := boolAnd(isCheck, boolNot(halted))
 	runsDecr := boolAnd(isDecr, boolNot(halted))
 	runsMod2 := boolAnd(isMod2, boolNot(halted))
 
 	zero := Zero()
 
-	pass1 := boolAnd(is1, runsPass)
-	pass2 := boolAnd(is2, runsPass)
-	pass3 := boolAnd(is3, runsPass)
-	passAccepts := zero
-	passHalts := zero
+	// Halt freeze: if already halted, AX stays at its current value
+	// regardless of opcode.
+	freeze1 := boolAnd(is1, halted)
+	freeze2 := boolAnd(is2, halted)
+	freeze3 := boolAnd(is3, halted)
 
+	// halve: 0→0, 1→0, 2→1, 3→1
+	halve2to1 := boolAnd(is2, runsHalve)
+	halve3to1 := boolAnd(is3, runsHalve)
+	halveAccepts := zero
+	halveHalts := zero
+
+	// zero (check): AX=0 halts-and-accepts; else stays.
 	check1 := boolAnd(is1, runsCheck)
 	check2 := boolAnd(is2, runsCheck)
 	check3 := boolAnd(is3, runsCheck)
 	checkAccepts := boolAnd(is0, runsCheck)
-	checkHalts := zero
+	checkHalts := checkAccepts // accept implies halt (vm.go zero-op)
 
+	// decr: AX=0 halts; else AX--
 	decr1 := boolAnd(is2, runsDecr)
 	decr2 := boolAnd(is3, runsDecr)
 	decr3 := zero
 	decrAccepts := zero
 	decrHalts := boolAnd(is0, runsDecr)
 
+	// mod2: AX ← AX mod 2 ⇒ 0→0, 1→1, 2→0, 3→1
 	mod1 := boolAnd(boolOr(is3, is1), runsMod2)
 	mod2 := zero
 	mod3 := zero
 	modAccepts := zero
 	modHalts := zero
 
-	newlyAccepted := boolOr4(passAccepts, checkAccepts, decrAccepts, modAccepts)
+	newlyAccepted := boolOr4(halveAccepts, checkAccepts, decrAccepts, modAccepts)
 	acceptedNext := boolOr(accepted, newlyAccepted)
 
-	newlyHalted := boolOr4(passHalts, checkHalts, decrHalts, modHalts)
+	newlyHalted := boolOr4(halveHalts, checkHalts, decrHalts, modHalts)
 	haltedNext := boolOr(halted, newlyHalted)
 
-	becomes1 := boolOr4(pass1, check1, decr1, mod1)
-	becomes2 := boolOr4(pass2, check2, decr2, mod2)
-	becomes3 := boolOr4(pass3, check3, decr3, mod3)
+	// becomes1: everything that puts AX=1 on the next step.
+	becomes1 := boolOr4(
+		boolOr(freeze1, halve2to1),
+		boolOr(halve3to1, check1),
+		decr1, mod1,
+	)
+	becomes2 := boolOr4(freeze2, check2, decr2, mod2)
+	becomes3 := boolOr4(freeze3, check3, decr3, mod3)
 
 	hbNext := boolOr(becomes3, becomes2)
 	lbNext := boolOr(becomes3, becomes1)

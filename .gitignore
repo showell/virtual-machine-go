@@ -1,3 +1,4 @@
 vmgo
 *.test
 *.out
+virtual-machine-go

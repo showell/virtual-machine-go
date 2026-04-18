@@ -22,16 +22,20 @@ For each length L in 1..6:
 Final report:
 - Per-language minimum length + an example program.
 - The overall minimum program length that covers all 16
-  languages: the answer is 6.
+  languages: **5** with the current `{halve, zero, decr, mod2}`
+  opcode set.
 
-## Why 6
+## Why 5 (was 6 with nada)
 
-Not a coincidence. Some languages (e.g., `{0, 3}`, the
-"extreme" language) need all six opcodes to express. Shorter
-programs can't reach these corners. The 6-step
-`decr, halve, zero, mod2, halve, zero` baseline program in the
-UI was chosen to exercise all four opcode types within the
-minimum that suffices for full coverage.
+Language `{0, 3}` is the bottleneck — it needs the longest
+program to express. With Python's original `nada` (no-op)
+opcode at position 0, the minimum was 6; a representative
+6-step program is `decr, halve, zero, mod2, halve, zero` (still
+in vm.claude as the baseline). Swapping `nada → halve` gave
+op=0 real computational power — halve can collapse `{0,1}` and
+`{2,3}` into single-bit distinctions — and dropped the minimum
+to 5. The current `zero, decr, halve, decr, zero` at length 5
+recognizes `{0, 3}`.
 
 ## Currently the main entry point
 

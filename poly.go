@@ -247,6 +247,43 @@ func (p *Poly) putTermsInOrder() {
 	})
 }
 
+// ReduceBooleans rewrites x^k → x for every varPower whose name
+// is in `boolVars`, on the domain-knowledge claim that those
+// variables live in {0, 1}. On {0, 1} we have x^k = x for all
+// k ≥ 1, so the reduction preserves every value the polynomial
+// takes on the {0, 1} domain — but shrinks the representation,
+// because many formerly-distinct terms become equivalent and
+// collapse in simplify().
+//
+// Zero effect on polynomials that only use bool vars to the
+// first power already. Load-bearing for the step-composition
+// pipeline where boolean powers otherwise accumulate across
+// compose steps.
+func (p Poly) ReduceBooleans(boolVars map[string]struct{}) Poly {
+	if len(p.terms) == 0 || len(boolVars) == 0 {
+		return p
+	}
+	newTerms := make([]term, 0, len(p.terms))
+	for _, t := range p.terms {
+		newVPs := make([]varPower, len(t.varPowers))
+		changed := false
+		for i, vp := range t.varPowers {
+			if _, ok := boolVars[vp.Name]; ok && vp.Exponent > 1 {
+				newVPs[i] = varPower{Name: vp.Name, Exponent: 1}
+				changed = true
+			} else {
+				newVPs[i] = vp
+			}
+		}
+		if changed {
+			newTerms = append(newTerms, newTerm(new(big.Int).Set(t.coeff), newVPs))
+		} else {
+			newTerms = append(newTerms, t)
+		}
+	}
+	return newPoly(newTerms)
+}
+
 func (p Poly) Variables() map[string]struct{} {
 	s := map[string]struct{}{}
 	for _, t := range p.terms {

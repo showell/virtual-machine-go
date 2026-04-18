@@ -12,30 +12,35 @@ the initial-state variables `(h0, l0)`. The literal Cook-Levin
 
 ## What it does
 
-`Compose(program, verbose)` threads state polynomials through six
+`Compose(program, verbose)` threads state polynomials through
 symbolic applications of `ConstructPolynomials`. At step i:
 
 1. Feed the current state polynomials into
    `ConstructPolynomials` with the opcode bits as constants.
-2. Receive the next-state polynomials (still in h0, l0).
-3. Check the size caps.
-4. Replace state with new state.
+2. Receive the next-state polynomials in `(h0, l0)`.
+3. Apply `ReduceBooleans({h0, l0})` to each — on `{0,1}` we
+   have `x^k = x`, so this is value-preserving but shrinks the
+   representation dramatically. Without it, coefficient size
+   and polynomial degree balloon super-exponentially (step 3
+   hits max degree 76 and coefficients in the 10²¹ range;
+   step 4+ runs out of memory).
+4. Check the size caps.
+5. Replace state with new state.
 
-After six steps, `accepted(h0, l0)` is a polynomial that
-evaluates to 1 iff the program accepts the input `AX = 2*h0 + l0`.
+After the full program, `accepted(h0, l0)` is a polynomial that
+evaluates to 1 iff the program accepts input `AX = 2*h0 + l0`.
 
 `Verify(program, accepted)` evaluates that polynomial at all
-four (h0, l0) points and compares against `runProgram(n, program)`.
-When they agree for all n, the composition is confirmed.
+four `(h0, l0)` points and compares against `runProgram(n,
+program)`. Agreement across all four confirms the composition.
 
 ## Why the caps
 
-Symbolic composition blows up. `MaxMonomials` (1M) and
-`MaxStepSeconds` (600s) are circuit breakers. A well-behaved
-6-step program produces polynomials of maybe tens to hundreds
-of monomials. Badly-behaved ones — or bugs — can balloon past
-a million quickly. Aborting with a partial report is much
-better than hanging.
+`MaxMonomials` (1M) and `MaxStepSeconds` (600s) are circuit
+breakers for the UNREDUCED path. With `ReduceBooleans` in place,
+a clean 6-step program stays at single-digit-monomial size
+throughout composition. The caps exist to catch either a bug
+or a curiosity-driven disabling of the reduction.
 
 ## Enumerate-and-bridge
 

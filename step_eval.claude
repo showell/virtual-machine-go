@@ -1,0 +1,45 @@
+# step_eval.go — CLEAN_INFRA
+
+Mode A of the two-mode execution study: run a VM program by
+evaluating the master step polynomial numerically once per step.
+No symbolic composition, no accumulated degree, no coefficient
+blow-up. The polynomial is a function; we call it.
+
+## Status
+
+- **Label:** CLEAN_INFRA. Small, stable, serves as the
+  bridge-enforcement half of the two-mode story.
+
+## What it does
+
+`RunStepByStep(program, n)` loops: take current `(hb, lb, halted,
+accepted)` bit values plus the opcode's `(op_hb, op_lb)` bits,
+plug into the master step polynomial from `StepPolynomials()`,
+receive the next four bit values. Advance. Return final
+`accepted`.
+
+`VerifyStepByStep(program)` is the Mode-A bridge check: compares
+the polynomial-stepped output against `vm.go`'s `runProgram` for
+all four inputs `{0, 1, 2, 3}`. Panics on mismatch.
+
+## Why both modes exist
+
+- **Mode A (this file):** evaluate the master polynomial per
+  step, numerically. Provably agrees with `runProgram`; never
+  blows up. Shows the master polynomial IS the VM step function.
+- **Mode B (compose.go):** compose the master polynomial with
+  itself N times, symbolically, yielding a single polynomial in
+  `(h0, l0)` that encodes the entire N-step program. Requires
+  `ReduceBooleans` between steps to stay tractable.
+
+Both must agree with `runProgram`. Together with `compose.go`'s
+`Verify`, they form a three-way bridge: the imperative
+interpreter, the per-step numeric evaluation, and the full
+symbolic composition must all give the same answer for every
+(program, input) pair.
+
+## Pointers
+
+- Mode B (symbolic composition): `compose.claude`
+- Master polynomial definition: `stepper.claude`
+- Imperative reference: `vm.claude`
